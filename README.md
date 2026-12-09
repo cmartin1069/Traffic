@@ -1,0 +1,104 @@
+# Traffic — car & truck traffic simulator
+
+A small, dependency-free traffic simulator (pure Python 3.9+), modelled on
+[CityFlow](https://github.com/cityflow-project/CityFlow). It reads and writes CityFlow's
+`roadnet.json` / `flow.json` / `config.json` formats, mirrors CityFlow's `Engine` API, and
+adds distinct **car** and **truck** behaviour plus a browser replay viewer.
+
+## Quick start (no programming needed)
+
+1. Install Python 3 from https://www.python.org/downloads/ (on Windows, tick **"Add Python to PATH"**).
+2. Download this repo: on GitHub click **Code → Download ZIP**, then unzip it.
+3. Open a terminal in the unzipped folder:
+   - **Windows:** open the folder in File Explorer, click the address bar, type `cmd`, press Enter.
+   - **Mac:** right-click the folder → **New Terminal at Folder**.
+4. Run:
+   ```bash
+   python -m traffic_sim demo
+   ```
+   (Mac: use `python3` instead of `python`.)
+5. Open `output/replay.html` in your web browser. Press **Play**, drag to pan, scroll to zoom.
+
+### Tweak the parameters
+
+Open **`settings.json`** in Notepad (Windows) or TextEdit (Mac), change numbers, save, then run:
+
+```bash
+python -m traffic_sim demo --settings settings.json
+```
+
+| Section | Settings |
+|---|---|
+| `simulation` | `duration_minutes`, `time_step_seconds`, `random_seed` (change for a different random day) |
+| `roads` | `grid_rows`, `grid_cols`, `block_length_feet`, `lanes_per_direction`, `speed_limit_mph`, `turn_speed_mph` |
+| `signals` | `through_green_seconds`, `left_turn_green_seconds`, `yellow_seconds` |
+| `traffic` | `vehicles_per_hour_per_entry`, `truck_percent`, `driver_speed_variation_percent` |
+| `cars`, `trucks` | `length_feet`, `top_speed_mph`, `acceleration_mph_per_sec`, `braking_mph_per_sec`, `max_braking_mph_per_sec`, `gap_when_stopped_feet`, `following_time_seconds` |
+
+Lost the file or made a mess? `python -m traffic_sim settings` writes a fresh copy with the defaults.
+A misspelled setting name stops the run with a message listing the valid names.
+
+**Quick flags** override the settings file for one run:
+
+```bash
+python -m traffic_sim demo --trucks 40 --demand 450 --green 45
+```
+
+`--minutes`, `--seed`, `--rows`, `--cols`, `--lanes`, `--speed-limit` (mph), `--demand` (vehicles/hour per entry road),
+`--trucks` (percent), `--green`, `--left-green`, `--yellow` (seconds), `--save-scenario DIR` (also save CityFlow-format JSON).
+
+Tip: a 3×3 grid has 12 entry roads, so `--demand 300` means 3,600 vehicles/hour in total. Above roughly 500 per entry the
+grid saturates and queues spill back between intersections, as they would in a real city.
+
+Run any CityFlow scenario:
+
+```bash
+python -m traffic_sim run examples/cityflow/config.json --minutes 15
+```
+
+## How it works
+
+| Piece | Approach |
+|---|---|
+| Car-following | Intelligent Driver Model (IDM) using CityFlow's vehicle parameters (`usualPosAcc`, `usualNegAcc`, `minGap`, `headwayTime`, `maxSpeed`) |
+| Cars vs trucks | Trucks: 12 m long, slower acceleration (0.8 vs 2.0 m/s²), gentler braking, 15 m/s top speed, larger gaps and headway. Set `"type": "truck"` on a flow's vehicle, or any vehicle ≥ 8 m long counts as a truck. |
+| Signals | CityFlow `lightphases` (fixed time), or external control via `set_tl_phase` with `rlTrafficLight: true` |
+| Intersections | Stop on red unless too close to stop safely (dilemma zone); don't enter a blocked intersection; yield at merges; slow down for turns |
+| Routing | Routes are filled in with shortest paths between the listed roads (as CityFlow does); lanes are chosen for the upcoming turn |
+| Time step | `interval` seconds (default 1.0) |
+
+Not modelled (yet): lane changing mid-block, crossing conflicts within a green phase (e.g. permissive lefts), pedestrians.
+
+## Python API
+
+```python
+from traffic_sim import Engine
+
+eng = Engine("examples/cityflow/config.json")       # or Engine(roadnet=dict, flows=list)
+for _ in range(3600):
+    eng.next_step()
+print(eng.get_average_travel_time(), eng.get_stats())
+eng.save_replay_html("output/replay.html")
+```
+
+CityFlow-compatible methods: `next_step`, `get_current_time`, `get_vehicle_count`, `get_vehicles`,
+`get_lane_vehicles`, `get_lane_vehicle_count`, `get_lane_waiting_vehicle_count`,
+`get_vehicle_speed`, `get_vehicle_info`, `get_average_travel_time`, `set_tl_phase`,
+`set_vehicle_speed`, `reset`. Extras: `get_stats` (with a car/truck breakdown) and `save_replay_html`.
+
+## Layout
+
+```
+traffic_sim/
+  engine.py     simulation core + API
+  roadnet.py    road network model (CityFlow roadnet format)
+  geometry.py   lane geometry and curves
+  generator.py  grid network + random car/truck demand
+  settings.py   settings file (US units) -> simulator units
+  viewer.py     self-contained HTML replay
+  __main__.py   command line
+examples/cityflow/   CityFlow's own example scenario (runs unchanged)
+examples/grid3x3/    generated 3×3 grid scenario in CityFlow format
+settings.json        editable parameters (defaults)
+tests/               python -m unittest discover tests
+```

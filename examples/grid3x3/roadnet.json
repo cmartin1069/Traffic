@@ -1,0 +1,6003 @@
+{
+ "intersections": [
+  {
+   "id": "intersection_0_1",
+   "point": {
+    "x": 0.0,
+    "y": 304.8
+   },
+   "width": 0,
+   "roads": [
+    "road_1_1_2",
+    "road_0_1_0"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_0_2",
+   "point": {
+    "x": 0.0,
+    "y": 609.6
+   },
+   "width": 0,
+   "roads": [
+    "road_1_2_2",
+    "road_0_2_0"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_0_3",
+   "point": {
+    "x": 0.0,
+    "y": 914.4000000000001
+   },
+   "width": 0,
+   "roads": [
+    "road_1_3_2",
+    "road_0_3_0"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_1_0",
+   "point": {
+    "x": 304.8,
+    "y": 0.0
+   },
+   "width": 0,
+   "roads": [
+    "road_1_1_3",
+    "road_1_0_1"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_1_1",
+   "point": {
+    "x": 304.8,
+    "y": 304.8
+   },
+   "width": 20,
+   "roads": [
+    "road_0_1_0",
+    "road_1_0_1",
+    "road_1_2_3",
+    "road_2_1_2",
+    "road_1_1_0",
+    "road_1_1_1",
+    "road_1_1_2",
+    "road_1_1_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_0_1_0",
+     "endRoad": "road_1_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_0_1_0",
+     "endRoad": "road_1_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_0_1_0",
+     "endRoad": "road_1_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_0_1",
+     "endRoad": "road_1_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_0_1",
+     "endRoad": "road_1_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_0_1",
+     "endRoad": "road_1_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_2_3",
+     "endRoad": "road_1_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_2_3",
+     "endRoad": "road_1_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_2_3",
+     "endRoad": "road_1_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_1_2",
+     "endRoad": "road_1_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_1_2",
+     "endRoad": "road_1_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_1_2",
+     "endRoad": "road_1_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_1_2",
+   "point": {
+    "x": 304.8,
+    "y": 609.6
+   },
+   "width": 20,
+   "roads": [
+    "road_0_2_0",
+    "road_1_1_1",
+    "road_1_3_3",
+    "road_2_2_2",
+    "road_1_2_0",
+    "road_1_2_1",
+    "road_1_2_2",
+    "road_1_2_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_0_2_0",
+     "endRoad": "road_1_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_0_2_0",
+     "endRoad": "road_1_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_0_2_0",
+     "endRoad": "road_1_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_1_1",
+     "endRoad": "road_1_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_1_1",
+     "endRoad": "road_1_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_1_1",
+     "endRoad": "road_1_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_3_3",
+     "endRoad": "road_1_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_3_3",
+     "endRoad": "road_1_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_3_3",
+     "endRoad": "road_1_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_2_2",
+     "endRoad": "road_1_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_2_2",
+     "endRoad": "road_1_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_2_2",
+     "endRoad": "road_1_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_1_3",
+   "point": {
+    "x": 304.8,
+    "y": 914.4000000000001
+   },
+   "width": 20,
+   "roads": [
+    "road_0_3_0",
+    "road_1_2_1",
+    "road_1_4_3",
+    "road_2_3_2",
+    "road_1_3_0",
+    "road_1_3_1",
+    "road_1_3_2",
+    "road_1_3_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_0_3_0",
+     "endRoad": "road_1_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_0_3_0",
+     "endRoad": "road_1_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_0_3_0",
+     "endRoad": "road_1_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_2_1",
+     "endRoad": "road_1_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_2_1",
+     "endRoad": "road_1_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_2_1",
+     "endRoad": "road_1_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_4_3",
+     "endRoad": "road_1_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_4_3",
+     "endRoad": "road_1_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_4_3",
+     "endRoad": "road_1_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_3_2",
+     "endRoad": "road_1_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_3_2",
+     "endRoad": "road_1_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_3_2",
+     "endRoad": "road_1_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_1_4",
+   "point": {
+    "x": 304.8,
+    "y": 1219.2
+   },
+   "width": 0,
+   "roads": [
+    "road_1_3_1",
+    "road_1_4_3"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_2_0",
+   "point": {
+    "x": 609.6,
+    "y": 0.0
+   },
+   "width": 0,
+   "roads": [
+    "road_2_1_3",
+    "road_2_0_1"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_2_1",
+   "point": {
+    "x": 609.6,
+    "y": 304.8
+   },
+   "width": 20,
+   "roads": [
+    "road_1_1_0",
+    "road_2_0_1",
+    "road_2_2_3",
+    "road_3_1_2",
+    "road_2_1_0",
+    "road_2_1_1",
+    "road_2_1_2",
+    "road_2_1_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_1_0",
+     "endRoad": "road_2_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_1_0",
+     "endRoad": "road_2_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_1_0",
+     "endRoad": "road_2_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_0_1",
+     "endRoad": "road_2_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_0_1",
+     "endRoad": "road_2_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_0_1",
+     "endRoad": "road_2_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_2_3",
+     "endRoad": "road_2_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_2_3",
+     "endRoad": "road_2_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_2_3",
+     "endRoad": "road_2_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_1_2",
+     "endRoad": "road_2_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_1_2",
+     "endRoad": "road_2_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_1_2",
+     "endRoad": "road_2_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_2_2",
+   "point": {
+    "x": 609.6,
+    "y": 609.6
+   },
+   "width": 20,
+   "roads": [
+    "road_1_2_0",
+    "road_2_1_1",
+    "road_2_3_3",
+    "road_3_2_2",
+    "road_2_2_0",
+    "road_2_2_1",
+    "road_2_2_2",
+    "road_2_2_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_2_0",
+     "endRoad": "road_2_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_2_0",
+     "endRoad": "road_2_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_2_0",
+     "endRoad": "road_2_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_1_1",
+     "endRoad": "road_2_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_1_1",
+     "endRoad": "road_2_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_1_1",
+     "endRoad": "road_2_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_3_3",
+     "endRoad": "road_2_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_3_3",
+     "endRoad": "road_2_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_3_3",
+     "endRoad": "road_2_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_2_2",
+     "endRoad": "road_2_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_2_2",
+     "endRoad": "road_2_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_2_2",
+     "endRoad": "road_2_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_2_3",
+   "point": {
+    "x": 609.6,
+    "y": 914.4000000000001
+   },
+   "width": 20,
+   "roads": [
+    "road_1_3_0",
+    "road_2_2_1",
+    "road_2_4_3",
+    "road_3_3_2",
+    "road_2_3_0",
+    "road_2_3_1",
+    "road_2_3_2",
+    "road_2_3_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_1_3_0",
+     "endRoad": "road_2_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_1_3_0",
+     "endRoad": "road_2_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_1_3_0",
+     "endRoad": "road_2_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_2_1",
+     "endRoad": "road_2_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_2_1",
+     "endRoad": "road_2_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_2_1",
+     "endRoad": "road_2_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_4_3",
+     "endRoad": "road_2_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_4_3",
+     "endRoad": "road_2_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_4_3",
+     "endRoad": "road_2_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_3_2",
+     "endRoad": "road_2_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_3_2",
+     "endRoad": "road_2_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_3_2",
+     "endRoad": "road_2_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_2_4",
+   "point": {
+    "x": 609.6,
+    "y": 1219.2
+   },
+   "width": 0,
+   "roads": [
+    "road_2_3_1",
+    "road_2_4_3"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_3_0",
+   "point": {
+    "x": 914.4000000000001,
+    "y": 0.0
+   },
+   "width": 0,
+   "roads": [
+    "road_3_1_3",
+    "road_3_0_1"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_3_1",
+   "point": {
+    "x": 914.4000000000001,
+    "y": 304.8
+   },
+   "width": 20,
+   "roads": [
+    "road_2_1_0",
+    "road_3_0_1",
+    "road_3_2_3",
+    "road_4_1_2",
+    "road_3_1_0",
+    "road_3_1_1",
+    "road_3_1_2",
+    "road_3_1_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_1_0",
+     "endRoad": "road_3_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_1_0",
+     "endRoad": "road_3_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_1_0",
+     "endRoad": "road_3_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_0_1",
+     "endRoad": "road_3_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_0_1",
+     "endRoad": "road_3_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_0_1",
+     "endRoad": "road_3_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_2_3",
+     "endRoad": "road_3_1_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_2_3",
+     "endRoad": "road_3_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_2_3",
+     "endRoad": "road_3_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_4_1_2",
+     "endRoad": "road_3_1_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_4_1_2",
+     "endRoad": "road_3_1_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_4_1_2",
+     "endRoad": "road_3_1_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_3_2",
+   "point": {
+    "x": 914.4000000000001,
+    "y": 609.6
+   },
+   "width": 20,
+   "roads": [
+    "road_2_2_0",
+    "road_3_1_1",
+    "road_3_3_3",
+    "road_4_2_2",
+    "road_3_2_0",
+    "road_3_2_1",
+    "road_3_2_2",
+    "road_3_2_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_2_0",
+     "endRoad": "road_3_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_2_0",
+     "endRoad": "road_3_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_2_0",
+     "endRoad": "road_3_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_1_1",
+     "endRoad": "road_3_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_1_1",
+     "endRoad": "road_3_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_1_1",
+     "endRoad": "road_3_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_3_3",
+     "endRoad": "road_3_2_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_3_3",
+     "endRoad": "road_3_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_3_3",
+     "endRoad": "road_3_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_4_2_2",
+     "endRoad": "road_3_2_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_4_2_2",
+     "endRoad": "road_3_2_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_4_2_2",
+     "endRoad": "road_3_2_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_3_3",
+   "point": {
+    "x": 914.4000000000001,
+    "y": 914.4000000000001
+   },
+   "width": 20,
+   "roads": [
+    "road_2_3_0",
+    "road_3_2_1",
+    "road_3_4_3",
+    "road_4_3_2",
+    "road_3_3_0",
+    "road_3_3_1",
+    "road_3_3_2",
+    "road_3_3_3"
+   ],
+   "roadLinks": [
+    {
+     "type": "go_straight",
+     "startRoad": "road_2_3_0",
+     "endRoad": "road_3_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_2_3_0",
+     "endRoad": "road_3_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_2_3_0",
+     "endRoad": "road_3_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_2_1",
+     "endRoad": "road_3_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_2_1",
+     "endRoad": "road_3_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_2_1",
+     "endRoad": "road_3_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_3_4_3",
+     "endRoad": "road_3_3_0",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_3_4_3",
+     "endRoad": "road_3_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_3_4_3",
+     "endRoad": "road_3_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_right",
+     "startRoad": "road_4_3_2",
+     "endRoad": "road_3_3_1",
+     "laneLinks": [
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "go_straight",
+     "startRoad": "road_4_3_2",
+     "endRoad": "road_3_3_2",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 1,
+       "endLaneIndex": 2,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 2,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    },
+    {
+     "type": "turn_left",
+     "startRoad": "road_4_3_2",
+     "endRoad": "road_3_3_3",
+     "laneLinks": [
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 0,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 1,
+       "points": []
+      },
+      {
+       "startLaneIndex": 0,
+       "endLaneIndex": 2,
+       "points": []
+      }
+     ]
+    }
+   ],
+   "trafficLight": {
+    "lightphases": [
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       0,
+       2,
+       3,
+       7,
+       9,
+       10
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       1,
+       2,
+       3,
+       7,
+       9,
+       11
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 30,
+      "availableRoadLinks": [
+       2,
+       3,
+       4,
+       7,
+       8,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 15,
+      "availableRoadLinks": [
+       2,
+       3,
+       5,
+       6,
+       7,
+       9
+      ]
+     },
+     {
+      "time": 3,
+      "availableRoadLinks": [
+       2,
+       3,
+       7,
+       9
+      ]
+     }
+    ]
+   },
+   "virtual": false
+  },
+  {
+   "id": "intersection_3_4",
+   "point": {
+    "x": 914.4000000000001,
+    "y": 1219.2
+   },
+   "width": 0,
+   "roads": [
+    "road_3_3_1",
+    "road_3_4_3"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_4_1",
+   "point": {
+    "x": 1219.2,
+    "y": 304.8
+   },
+   "width": 0,
+   "roads": [
+    "road_3_1_0",
+    "road_4_1_2"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_4_2",
+   "point": {
+    "x": 1219.2,
+    "y": 609.6
+   },
+   "width": 0,
+   "roads": [
+    "road_3_2_0",
+    "road_4_2_2"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  },
+  {
+   "id": "intersection_4_3",
+   "point": {
+    "x": 1219.2,
+    "y": 914.4000000000001
+   },
+   "width": 0,
+   "roads": [
+    "road_3_3_0",
+    "road_4_3_2"
+   ],
+   "roadLinks": [],
+   "trafficLight": {
+    "lightphases": []
+   },
+   "virtual": true
+  }
+ ],
+ "roads": [
+  {
+   "id": "road_0_1_0",
+   "points": [
+    {
+     "x": 0.0,
+     "y": 304.8
+    },
+    {
+     "x": 304.8,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_0_1",
+   "endIntersection": "intersection_1_1"
+  },
+  {
+   "id": "road_0_2_0",
+   "points": [
+    {
+     "x": 0.0,
+     "y": 609.6
+    },
+    {
+     "x": 304.8,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_0_2",
+   "endIntersection": "intersection_1_2"
+  },
+  {
+   "id": "road_0_3_0",
+   "points": [
+    {
+     "x": 0.0,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_0_3",
+   "endIntersection": "intersection_1_3"
+  },
+  {
+   "id": "road_1_0_1",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 0.0
+    },
+    {
+     "x": 304.8,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_0",
+   "endIntersection": "intersection_1_1"
+  },
+  {
+   "id": "road_1_1_0",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 304.8
+    },
+    {
+     "x": 609.6,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_1",
+   "endIntersection": "intersection_2_1"
+  },
+  {
+   "id": "road_1_1_1",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 304.8
+    },
+    {
+     "x": 304.8,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_1",
+   "endIntersection": "intersection_1_2"
+  },
+  {
+   "id": "road_1_1_2",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 304.8
+    },
+    {
+     "x": 0.0,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_1",
+   "endIntersection": "intersection_0_1"
+  },
+  {
+   "id": "road_1_1_3",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 304.8
+    },
+    {
+     "x": 304.8,
+     "y": 0.0
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_1",
+   "endIntersection": "intersection_1_0"
+  },
+  {
+   "id": "road_1_2_0",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 609.6
+    },
+    {
+     "x": 609.6,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_2",
+   "endIntersection": "intersection_2_2"
+  },
+  {
+   "id": "road_1_2_1",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 609.6
+    },
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_2",
+   "endIntersection": "intersection_1_3"
+  },
+  {
+   "id": "road_1_2_2",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 609.6
+    },
+    {
+     "x": 0.0,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_2",
+   "endIntersection": "intersection_0_2"
+  },
+  {
+   "id": "road_1_2_3",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 609.6
+    },
+    {
+     "x": 304.8,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_2",
+   "endIntersection": "intersection_1_1"
+  },
+  {
+   "id": "road_1_3_0",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_3",
+   "endIntersection": "intersection_2_3"
+  },
+  {
+   "id": "road_1_3_1",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 304.8,
+     "y": 1219.2
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_3",
+   "endIntersection": "intersection_1_4"
+  },
+  {
+   "id": "road_1_3_2",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 0.0,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_3",
+   "endIntersection": "intersection_0_3"
+  },
+  {
+   "id": "road_1_3_3",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 304.8,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_3",
+   "endIntersection": "intersection_1_2"
+  },
+  {
+   "id": "road_1_4_3",
+   "points": [
+    {
+     "x": 304.8,
+     "y": 1219.2
+    },
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_1_4",
+   "endIntersection": "intersection_1_3"
+  },
+  {
+   "id": "road_2_0_1",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 0.0
+    },
+    {
+     "x": 609.6,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_0",
+   "endIntersection": "intersection_2_1"
+  },
+  {
+   "id": "road_2_1_0",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 304.8
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_1",
+   "endIntersection": "intersection_3_1"
+  },
+  {
+   "id": "road_2_1_1",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 304.8
+    },
+    {
+     "x": 609.6,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_1",
+   "endIntersection": "intersection_2_2"
+  },
+  {
+   "id": "road_2_1_2",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 304.8
+    },
+    {
+     "x": 304.8,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_1",
+   "endIntersection": "intersection_1_1"
+  },
+  {
+   "id": "road_2_1_3",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 304.8
+    },
+    {
+     "x": 609.6,
+     "y": 0.0
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_1",
+   "endIntersection": "intersection_2_0"
+  },
+  {
+   "id": "road_2_2_0",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 609.6
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_2",
+   "endIntersection": "intersection_3_2"
+  },
+  {
+   "id": "road_2_2_1",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 609.6
+    },
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_2",
+   "endIntersection": "intersection_2_3"
+  },
+  {
+   "id": "road_2_2_2",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 609.6
+    },
+    {
+     "x": 304.8,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_2",
+   "endIntersection": "intersection_1_2"
+  },
+  {
+   "id": "road_2_2_3",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 609.6
+    },
+    {
+     "x": 609.6,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_2",
+   "endIntersection": "intersection_2_1"
+  },
+  {
+   "id": "road_2_3_0",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_3",
+   "endIntersection": "intersection_3_3"
+  },
+  {
+   "id": "road_2_3_1",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 609.6,
+     "y": 1219.2
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_3",
+   "endIntersection": "intersection_2_4"
+  },
+  {
+   "id": "road_2_3_2",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 304.8,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_3",
+   "endIntersection": "intersection_1_3"
+  },
+  {
+   "id": "road_2_3_3",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 609.6,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_3",
+   "endIntersection": "intersection_2_2"
+  },
+  {
+   "id": "road_2_4_3",
+   "points": [
+    {
+     "x": 609.6,
+     "y": 1219.2
+    },
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_2_4",
+   "endIntersection": "intersection_2_3"
+  },
+  {
+   "id": "road_3_0_1",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 0.0
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_0",
+   "endIntersection": "intersection_3_1"
+  },
+  {
+   "id": "road_3_1_0",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    },
+    {
+     "x": 1219.2,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_1",
+   "endIntersection": "intersection_4_1"
+  },
+  {
+   "id": "road_3_1_1",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_1",
+   "endIntersection": "intersection_3_2"
+  },
+  {
+   "id": "road_3_1_2",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    },
+    {
+     "x": 609.6,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_1",
+   "endIntersection": "intersection_2_1"
+  },
+  {
+   "id": "road_3_1_3",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 0.0
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_1",
+   "endIntersection": "intersection_3_0"
+  },
+  {
+   "id": "road_3_2_0",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    },
+    {
+     "x": 1219.2,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_2",
+   "endIntersection": "intersection_4_2"
+  },
+  {
+   "id": "road_3_2_1",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_2",
+   "endIntersection": "intersection_3_3"
+  },
+  {
+   "id": "road_3_2_2",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    },
+    {
+     "x": 609.6,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_2",
+   "endIntersection": "intersection_2_2"
+  },
+  {
+   "id": "road_3_2_3",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_2",
+   "endIntersection": "intersection_3_1"
+  },
+  {
+   "id": "road_3_3_0",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 1219.2,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_3",
+   "endIntersection": "intersection_4_3"
+  },
+  {
+   "id": "road_3_3_1",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 1219.2
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_3",
+   "endIntersection": "intersection_3_4"
+  },
+  {
+   "id": "road_3_3_2",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 609.6,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_3",
+   "endIntersection": "intersection_2_3"
+  },
+  {
+   "id": "road_3_3_3",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_3",
+   "endIntersection": "intersection_3_2"
+  },
+  {
+   "id": "road_3_4_3",
+   "points": [
+    {
+     "x": 914.4000000000001,
+     "y": 1219.2
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_3_4",
+   "endIntersection": "intersection_3_3"
+  },
+  {
+   "id": "road_4_1_2",
+   "points": [
+    {
+     "x": 1219.2,
+     "y": 304.8
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 304.8
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_4_1",
+   "endIntersection": "intersection_3_1"
+  },
+  {
+   "id": "road_4_2_2",
+   "points": [
+    {
+     "x": 1219.2,
+     "y": 609.6
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 609.6
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_4_2",
+   "endIntersection": "intersection_3_2"
+  },
+  {
+   "id": "road_4_3_2",
+   "points": [
+    {
+     "x": 1219.2,
+     "y": 914.4000000000001
+    },
+    {
+     "x": 914.4000000000001,
+     "y": 914.4000000000001
+    }
+   ],
+   "lanes": [
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    },
+    {
+     "width": 4.0,
+     "maxSpeed": 16.54048
+    }
+   ],
+   "startIntersection": "intersection_4_3",
+   "endIntersection": "intersection_3_3"
+  }
+ ]
+}

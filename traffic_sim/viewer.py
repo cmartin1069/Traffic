@@ -1,0 +1,101 @@
+"""Self-contained HTML replay viewer (no dependencies, open in any browser)."""
+import json
+
+TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Traffic Simulation Replay</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#14171c;color:#e4e6ea;font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;cursor:grab}
+#ui{position:absolute;top:12px;left:12px;background:rgba(22,25,31,.92);border:1px solid #2b3039;padding:12px 14px;border-radius:10px;width:250px}
+h1{font-size:14px;margin:0 0 8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+button,select{background:#262b34;color:#e4e6ea;border:1px solid #3a404b;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}
+input[type=range]{width:100%}
+table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:1px 0}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.muted{color:#8b919c;font-size:12px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <h1>Traffic replay</h1>
+  <div class="row"><button id="play">Pause</button>
+    <label>Speed <select id="spd"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>30</option></select>x</label></div>
+  <input id="seek" type="range" min="0" step="0.01" value="0">
+  <table id="stats"></table>
+  <div class="row muted"><span><span class="sw" style="background:#4ea1ff"></span>Car</span>
+    <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
+    <span><span class="sw" style="background:#e5484d"></span>Stopped</span></div>
+  <div class="muted">Drag to pan, scroll to zoom</div>
+</div>
+<script>
+const D=__DATA__;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0;
+function resize(){const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);}
+resize();addEventListener('resize',resize);
+let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+for(const l of D.lanes)for(let i=1;i<l.length;i+=2){x0=Math.min(x0,l[i]);x1=Math.max(x1,l[i]);y0=Math.min(y0,l[i+1]);y1=Math.max(y1,l[i+1]);}
+let scale=Math.min(W/(x1-x0+40),H/(y1-y0+40)),cx=(x0+x1)/2,cy=(y0+y1)/2;
+const X=x=>(x-cx)*scale+W/2,Y=y=>H/2-(y-cy)*scale;
+let drag=null;
+cv.onmousedown=e=>{drag=[e.clientX,e.clientY];cv.style.cursor='grabbing'};
+onmouseup=()=>{drag=null;cv.style.cursor='grab'};
+onmousemove=e=>{if(!drag)return;cx-=(e.clientX-drag[0])/scale;cy+=(e.clientY-drag[1])/scale;drag=[e.clientX,e.clientY]};
+cv.onwheel=e=>{e.preventDefault();const wx=(e.clientX-W/2)/scale+cx,wy=cy-(e.clientY-H/2)/scale;
+  scale*=Math.exp(-e.deltaY*0.0015);cx=wx-(e.clientX-W/2)/scale;cy=wy+(e.clientY-H/2)/scale};
+const F=D.frames,N=F.length;
+const seek=document.getElementById('seek');seek.max=N-1;
+let f=0,playing=true,last=performance.now();
+const playBtn=document.getElementById('play'),spd=document.getElementById('spd');
+playBtn.onclick=()=>{if(f>=N-1)f=0;playing=!playing;playBtn.textContent=playing?'Pause':'Play'};
+seek.oninput=()=>{f=+seek.value||0};
+function path(a,o){ctx.beginPath();ctx.moveTo(X(a[o]),Y(a[o+1]));for(let i=o+2;i<a.length;i+=2)ctx.lineTo(X(a[i]),Y(a[i+1]));}
+const idx=fr=>{const m=new Map(),v=fr[3];for(let i=0;i<v.length;i+=6)m.set(v[i],i);return m};
+let cacheK=-1,cacheM=null;
+const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function draw(){
+  ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
+  ctx.lineCap='butt';ctx.lineJoin='round';
+  ctx.fillStyle='#2a2f37';
+  for(const p of D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
+  if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
+    for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
+  ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
+  if(!(f>=0))f=0;const i=Math.min(Math.floor(f),N-1),a=f-i,A=F[i],B=F[Math.min(i+1,N-1)];
+  for(const s of D.signals){const ph=A[2][s[0]],ok=s[5].some(r=>D.phases[s[0]][ph].includes(r));
+    const w=s[4]*scale/2,ang=-s[3],px=X(s[1]),py=Y(s[2]);
+    ctx.strokeStyle=ok?'#30a46c':'#e5484d';ctx.lineWidth=Math.max(2,0.8*scale);ctx.beginPath();
+    ctx.moveTo(px-Math.sin(ang)*w,py+Math.cos(ang)*w);ctx.lineTo(px+Math.sin(ang)*w,py-Math.cos(ang)*w);ctx.stroke()}
+  if(cacheK!==i+1){cacheM=idx(B);cacheK=i+1}
+  const va=A[3],vb=B[3];
+  for(let k=0;k<va.length;k+=6){
+    let x=va[k+1],y=va[k+2],h=va[k+3];const j=cacheM.get(va[k]);let moving=true;
+    if(j!==undefined){const dx=vb[j+1]-x,dy=vb[j+2]-y;moving=Math.hypot(dx,dy)>0.1*D.interval;
+      x+=dx*a;y+=dy*a;let dh=vb[j+3]-h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));h+=dh*a}
+    const L=va[k+4]*scale,Wd=(va[k+5]?2.5:1.9)*scale;
+    ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(-h);
+    ctx.fillStyle=va[k+5]?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
+    if(!moving){ctx.fillStyle='#e5484d';ctx.fillRect(L/2-Math.max(1.5,L*0.15),-Wd/2,Math.max(1.5,L*0.15),Wd)}
+    ctx.restore()}
+  const st=A[1];
+  document.getElementById('stats').innerHTML=
+    `<tr><td>Sim time</td><td>${fmt(A[0])} / ${fmt(F[N-1][0])}</td></tr>
+     <tr><td>Vehicles on road</td><td>${st[0]}</td></tr>
+     <tr><td>Stopped / queued</td><td>${st[1]}</td></tr>
+     <tr><td>Completed trips</td><td>${st[2]}</td></tr>
+     <tr><td>Average speed</td><td>${(st[3]*2.237).toFixed(1)} mph</td></tr>
+     <tr><td>Average trip time</td><td>${fmt(st[4])}</td></tr>`;
+}
+function loop(now){
+  if(playing){f+=(now-last)/1000*(+spd.value)/D.interval;if(f>=N-1){f=N-1;playing=false;playBtn.textContent='Play'}seek.value=f}
+  last=now;draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
+"""
+
+
+def write_html(data, path):
+    with open(path, "w") as f:
+        f.write(TEMPLATE.replace("__DATA__", json.dumps(data, separators=(",", ":"))))
