@@ -1,4 +1,4 @@
-"""Command line: `python -m traffic_sim demo|settings|run`."""
+"""Command line: `python -m traffic_sim live|demo|settings|run`."""
 import argparse
 import json
 import os
@@ -73,6 +73,11 @@ def main():
     t = sub.add_parser("settings", help="write an editable settings file with every parameter and its default")
     t.add_argument("file", nargs="?", default="settings.json")
 
+    lv = sub.add_parser("live", help="watch live traffic in your browser, with sliders to change it")
+    lv.add_argument("--settings", metavar="FILE", help="settings file to start from")
+    lv.add_argument("--port", type=int, default=8765)
+    lv.add_argument("--no-browser", action="store_true", help="don't open the browser")
+
     r = sub.add_parser("run", help="run a CityFlow-format config.json")
     r.add_argument("config")
     r.add_argument("--minutes", type=float, default=60)
@@ -82,6 +87,9 @@ def main():
     if a.cmd == "settings":
         S.write_template(a.file)
         print(f"Wrote {os.path.abspath(a.file)}. Edit it, then run:  python -m traffic_sim demo --settings {a.file}")
+    elif a.cmd == "live":
+        from .live import serve
+        serve(S.load(a.settings), a.port, not a.no_browser)
     elif a.cmd == "demo":
         cfg = S.load(a.settings)
         for flag, sec, key, _, _ in FLAGS:

@@ -19,6 +19,19 @@ adds distinct **car** and **truck** behaviour plus a browser replay viewer.
    (Mac: use `python3` instead of `python`.)
 5. Open `output/replay.html` in your web browser. Press **Play**, drag to pan, scroll to zoom.
 
+### Change the traffic live
+
+```bash
+python -m traffic_sim live
+```
+
+This opens a page in your web browser with sliders for demand, trucks, light times, speed limit, following gaps and the
+road layout. Move one and watch the traffic react. Keep the black window open while you use it; close it to stop.
+
+- The truck slider only affects vehicles that arrive after you move it.
+- The road sliders (lanes, grid size, block length) restart the traffic.
+- Raising the speed limit above 37 mph also raises top speeds, so vehicles can use it.
+
 ### Tweak the parameters
 
 Open **`settings.json`** in Notepad (Windows) or TextEdit (Mac), change numbers, save, then run:
@@ -47,7 +60,7 @@ python -m traffic_sim demo --trucks 40 --demand 450 --green 45
 `--minutes`, `--seed`, `--rows`, `--cols`, `--lanes`, `--speed-limit` (mph), `--demand` (vehicles/hour per entry road),
 `--trucks` (percent), `--green`, `--left-green`, `--yellow` (seconds), `--save-scenario DIR` (also save CityFlow-format JSON).
 
-Tip: a 3×3 grid has 12 entry roads, so `--demand 300` means 3,600 vehicles/hour in total. Above roughly 500 per entry the
+Tip: a 3×3 grid has 12 entry roads, so `--demand 300` means 3,600 vehicles/hour in total. Above roughly 450 per entry the
 grid saturates and queues spill back between intersections, as they would in a real city.
 
 Run any CityFlow scenario:
@@ -64,7 +77,7 @@ python -m traffic_sim run examples/cityflow/config.json --minutes 15
 | Cars vs trucks | Trucks: 12 m long, slower acceleration (0.8 vs 2.0 m/s²), gentler braking, 15 m/s top speed, larger gaps and headway. Set `"type": "truck"` on a flow's vehicle, or any vehicle ≥ 8 m long counts as a truck. |
 | Signals | CityFlow `lightphases` (fixed time), or external control via `set_tl_phase` with `rlTrafficLight: true` |
 | Intersections | Stop on red unless too close to stop safely (dilemma zone); don't enter a blocked intersection; yield at merges; slow down for turns |
-| Routing | Routes are filled in with shortest paths between the listed roads (as CityFlow does); lanes are chosen for the upcoming turn |
+| Routing | Routes are filled in with shortest paths between the listed roads (as CityFlow does), picking at random when several are equally short; lanes are chosen for the upcoming turn |
 | Time step | `interval` seconds (default 1.0) |
 
 Not modelled (yet): lane changing mid-block, crossing conflicts within a green phase (e.g. permissive lefts), pedestrians.
@@ -96,6 +109,7 @@ traffic_sim/
   generator.py  grid network + random car/truck demand
   settings.py   settings file (US units) -> simulator units
   viewer.py     self-contained HTML replay
+  live.py       live page with sliders
   __main__.py   command line
 examples/cityflow/   CityFlow's own example scenario (runs unchanged)
 examples/grid3x3/    generated 3×3 grid scenario in CityFlow format

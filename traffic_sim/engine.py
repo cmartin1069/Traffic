@@ -6,6 +6,7 @@ import heapq
 import json
 import math
 import os
+import random
 from collections import Counter, defaultdict, deque
 
 from .roadnet import RoadNet
@@ -61,6 +62,7 @@ class Engine:
     # ------------------------------------------------------------------ setup
     def reset(self, seed=False):
         self.time = 0.0
+        self.rng = random.Random(self.seed)
         self.vehicles = {}
         self.pending = defaultdict(deque)  # first road id -> queued vehicles
         self.finished = Counter()
@@ -79,23 +81,29 @@ class Engine:
             self._record()
 
     def _shortest(self, a, b):
-        dist, prev, pq = {a: 0.0}, {}, [(0.0, a)]
+        """Shortest path from road a to road b, picked at random among equally short ones."""
+        tol = 1e-6  # m; summed lane lengths differ by rounding noise
+        dist, prev, ways, pq = {a: 0.0}, {a: []}, {}, [(0.0, a)]
         while pq:
             d, u = heapq.heappop(pq)
+            if d > dist[u] or u in ways:
+                continue
+            ways[u] = sum(ways[p] for p in prev[u]) or 1  # number of shortest paths to u
             if u == b:
                 break
-            if d > dist[u]:
-                continue
             for w in self.net.next_roads[u]:
                 nd = d + self.net.roads[w].lanes[0].length
-                if nd < dist.get(w, math.inf):
-                    dist[w], prev[w] = nd, u
+                if nd < dist.get(w, math.inf) - tol:
+                    dist[w], prev[w] = nd, [u]
                     heapq.heappush(pq, (nd, w))
-        if b not in dist:
+                elif nd <= dist[w] + tol and w not in ways:
+                    prev[w].append(u)
+        if b not in ways:
             raise ValueError(f"no path from {a} to {b}")
         path = [b]
         while path[-1] != a:
-            path.append(prev[path[-1]])
+            opts = prev[path[-1]]
+            path += self.rng.choices(opts, [ways[p] for p in opts])
         return path[::-1]
 
     def _resolve(self, route):
@@ -265,15 +273,19 @@ class Engine:
         self.travel_time[v.type] += self.time + self.interval - v.created
 
     # ------------------------------------------------------------ replay
-    def _record(self):
+    def frame(self):
+        """Snapshot of the current moment for the viewer."""
         vs = []
         for v in self.vehicles.values():
             x, y, a = v.d.poly.at(max(v.pos - v.length / 2, 0.0))
             vs += [v.num, round(x, 1), round(y, 1), round(a, 2), v.length, 1 if v.type == "truck" else 0]
         st = self.get_stats()
-        self.frames.append([round(self.time, 2),
-                            [st["running"], st["waiting"], st["finished"], st["avg_speed"], st["avg_travel_time"]],
-                            [i.phase for i in self._controlled()], vs])
+        return [round(self.time, 2),
+                [st["running"], st["waiting"], st["finished"], st["avg_speed"], st["avg_travel_time"]],
+                [i.phase for i in self._controlled()], vs]
+
+    def _record(self):
+        self.frames.append(self.frame())
 
     def _controlled(self):
         return [i for i in self.net.intersections.values() if i.phases]
