@@ -29,6 +29,8 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
+  if(D.closed&&D.closed.length){ctx.strokeStyle='#ff5fd2';ctx.setLineDash([7,5]);  // closed lanes (live page)
+    for(const i of D.closed){ctx.lineWidth=Math.max(3,D.lanes[i][0]*scale*0.7);path(D.lanes[i],1);ctx.stroke()}ctx.setLineDash([])}
   for(const s of D.signals){const ph=A[2][s[0]],ok=s[5].some(r=>D.phases[s[0]][ph].includes(r));
     const w=s[4]*scale/2,ang=-s[3],px=X(s[1]),py=Y(s[2]);
     ctx.strokeStyle=ok?'#30a46c':'#e5484d';ctx.lineWidth=Math.max(2,0.8*scale);ctx.beginPath();

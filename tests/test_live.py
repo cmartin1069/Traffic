@@ -3,6 +3,7 @@ import json
 import random
 import threading
 import unittest
+from collections import Counter
 
 from traffic_sim import Engine, grid
 from traffic_sim import settings as S
@@ -99,6 +100,27 @@ class LiveSliderTest(unittest.TestCase):
         gaps = {(v.type, v.p["headwayTime"]) for v in e.vehicles.values()}
         self.assertEqual(gaps, {("car", 2.9), ("truck", 3.9)})
 
+    def test_acceleration(self):
+        def zero_to_thirty(kind, rate):
+            e = engine(**{DEMAND: 0, "roads.block_length_feet": 2000})
+            move(e, **{f"{kind}s.acceleration_mph_per_sec": rate, DEMAND: 60, TRUCKS: 100 * (kind == "truck")})
+            while not e.vehicles:
+                e.next_step()
+            move(e, **{DEMAND: 0})
+            v = next(iter(e.vehicles.values()))
+            v.speed, n = 0.0, 0
+            while v.speed < 30 * S.MPH:
+                e.next_step()
+                n += 1
+            return n
+        for kind, slow, fast in (("car", 2, 9), ("truck", 1, 4)):
+            self.assertGreater(zero_to_thirty(kind, slow), 1.8 * zero_to_thirty(kind, fast))
+        e = engine(**{TRUCKS: 50})
+        run(e, 200)
+        move(e, **{"cars.acceleration_mph_per_sec": 6, "trucks.acceleration_mph_per_sec": 3})
+        for v in e.vehicles.values():  # reaches vehicles already driving
+            self.assertEqual(v.p["usualPosAcc"], 2.68 if v.type == "car" else 1.34)
+
     def test_road_sliders(self):
         e = engine(**{"roads.lanes_per_direction": 2, "roads.grid_rows": 4, "roads.block_length_feet": 600})
         self.assertEqual(len(e._controlled()), 16)
@@ -127,6 +149,72 @@ class LiveSliderTest(unittest.TestCase):
                 self.assertGreater(sum(e.finished.values()), 0)
 
 
+class ArrivalTest(unittest.TestCase):
+    def test_entries_and_exits_are_random_and_even(self):
+        e = engine()
+        ins, outs = [], Counter()
+        seen = set()
+        for _ in range(3600):
+            e.next_step()
+            for v in e.vehicles.values():
+                if v.num not in seen:
+                    seen.add(v.num)
+                    ins.append((v.num, v.route[0].id))
+                    outs[v.route[-1].id] += 1
+        ins = [road for _, road in sorted(ins)]
+        for counts in (Counter(ins), outs):
+            self.assertEqual(len(counts), 12)
+            for n in counts.values():
+                self.assertAlmostEqual(n / len(ins), 1 / 12, delta=0.02)
+        repeats = sum(a == b for a, b in zip(ins, ins[1:])) / len(ins)
+        self.assertAlmostEqual(repeats, 1 / 12, delta=0.03)  # no pattern from one vehicle to the next
+
+
+class LaneClosureTest(unittest.TestCase):
+    def test_closed_lane_empties_and_traffic_still_turns(self):
+        for close in ([0], [1], [2], [0, 1], [1, 2]):  # which lanes of one 3-lane block
+            e = engine()
+            road = e.net.roads["road_1_1_0"]
+            shut = [i for i, l in enumerate(e.net.lanes) if l.road is road and l.index in close]
+            run(e, 300)
+            e.set_closed(shut)
+            run(e, 300)  # drain
+            used = set()
+            for _ in range(600):
+                run(e, 1)
+                for i in shut:
+                    self.assertEqual(e._load(e.net.lanes[i]), 0)
+                for l in road.lanes:
+                    used |= {ll.road_link.end_road.id for ll in l.links if e._load(ll)}
+            self.assertEqual(used, set(e.net.next_roads[road.id]), close)  # straight, left and right all still happen
+            e.set_closed([])
+            back = set()
+            for _ in range(400):
+                run(e, 1)
+                back |= {l.index for l in road.lanes if e._load(l)}
+            self.assertEqual(back, {0, 1, 2})  # reopened lanes fill up again
+            self.assertFalse(any(ll.covers and ll.usable for l in road.lanes for ll in l.links))  # stand-in turns retired
+
+    def test_last_lane_stays_open(self):
+        e = engine()
+        e.set_closed([i for i, l in enumerate(e.net.lanes)])
+        self.assertEqual({sum(not l.closed for l in r.lanes) for r in e.net.roads.values()}, {1})
+        run(e, 300)
+
+    def test_no_overlaps_while_lanes_open_and_close(self):
+        rng = random.Random(7)
+        for lanes in (2, 3, 4):
+            e = engine(**{"roads.lanes_per_direction": lanes, "roads.block_length_feet": 500, DEMAND: 400})
+            for k in range(900):
+                if k % 30 == 0:
+                    e.set_closed(rng.sample(range(len(e.net.lanes)), rng.randint(0, len(e.net.lanes) // 2)))
+                e.next_step()
+                for lst in e._occ.values():
+                    for a, b in zip(lst, lst[1:]):
+                        self.assertGreaterEqual(b.pos - b.length - a.pos, -0.01)
+            self.assertGreater(sum(e.finished.values()), 20)
+
+
 class ServerTest(unittest.TestCase):
     def setUp(self):
         self.srv = make_server(S.DEFAULTS, 0)
@@ -147,14 +235,24 @@ class ServerTest(unittest.TestCase):
         first = json.loads(self.ask("POST", "/start", {"values": {}})[1])
         step = json.loads(self.ask("POST", "/step", {"sid": first["sid"], "n": 5, "values": {DEMAND: 500}})[1])
         self.assertEqual([f[0] for f in step["frames"]], [2, 3, 4, 5, 6])
+        self.assertEqual(self.ask("POST", "/step", {"sid": first["sid"], "n": 1, "values": {}, "closed": [0, 4, 99999, -3]})[0], 200)
+        self.assertEqual(len(first["net"]["lane_road"]), len(first["net"]["lanes"]))
         self.ask("POST", "/start", {"values": {}})
         self.assertIn("stale", json.loads(self.ask("POST", "/step", {"sid": first["sid"], "n": 5, "values": {}})[1]))
+
+    def test_every_start_brings_different_traffic(self):
+        def entries():
+            sid = json.loads(self.ask("POST", "/start", {"values": {}})[1])["sid"]
+            return self.ask("POST", "/step", {"sid": sid, "n": 60, "values": {}})[1]
+        self.assertNotEqual(entries(), entries())
 
     def test_bad_requests_refused(self):
         self.assertEqual(self.ask("GET", "/", Host="evil.example")[0], 403)
         self.assertEqual(self.ask("GET", "/../settings.json")[0], 404)
         self.assertEqual(self.ask("POST", "/start", "{oops")[0], 400)
         self.assertEqual(self.ask("POST", "/start", "[1]")[0], 400)
+        self.assertEqual(self.ask("POST", "/start", {"values": {}, "closed": ["x"]})[0], 400)
+        self.assertEqual(self.ask("POST", "/start", {"values": {}, "closed": 5})[0], 400)
         self.assertEqual(self.ask("POST", "/start", {"values": {}}, **{"Content-Type": "text/plain"})[0], 400)
 
 

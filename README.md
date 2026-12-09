@@ -25,11 +25,14 @@ adds distinct **car** and **truck** behaviour plus a browser replay viewer.
 python -m traffic_sim live
 ```
 
-This opens a page in your web browser with sliders for demand, trucks, light times, speed limit, following gaps and the
-road layout. Move one and watch the traffic react. Keep the black window open while you use it; close it to stop.
+This opens a page in your web browser with sliders for demand, trucks, light times, speed limit, acceleration, following
+gaps and the road layout. Move one and watch the traffic react. Keep the black window open while you use it; close it to stop.
 
+- Click a lane on the map to close it for that block (pink dashes); click again to reopen it. Vehicles already in it drive
+  out, and the rest use another lane.
+- Every start brings different traffic (the live page ignores `random_seed`).
 - The truck slider only affects vehicles that arrive after you move it.
-- The road sliders (lanes, grid size, block length) restart the traffic.
+- The road sliders (lanes, grid size, block length) restart the traffic and reopen closed lanes.
 - Raising the speed limit above 37 mph also raises top speeds, so vehicles can use it.
 
 ### Tweak the parameters

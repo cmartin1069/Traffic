@@ -20,6 +20,10 @@ class Lane(Drivable):
         self.road, self.index, self.width = road, index, width
         self.links = []  # outgoing LaneLinks
         self.in_links = []  # incoming LaneLinks (merge points)
+        self.closed = False
+
+    def leads_to(self, road):
+        return any(ll.end.road is road and ll.usable for ll in self.links)
 
 
 class LaneLink(Drivable):
@@ -33,6 +37,11 @@ class LaneLink(Drivable):
         speed = start.max_speed if road_link.type == "go_straight" else min(start.max_speed, turn_speed)
         super().__init__(f"{start.id}->{end.id}", pts, speed)
         self.road_link, self.start, self.end = road_link, start, end
+        self.covers = ()  # closed lanes this link stands in for (see Engine.close_lanes)
+
+    @property
+    def usable(self):
+        return all(lane.closed for lane in self.covers)
 
 
 class RoadLink:
@@ -74,6 +83,7 @@ class Intersection:
 
 class RoadNet:
     def __init__(self, data, turn_speed=TURN_SPEED):
+        self.turn_speed = turn_speed
         self.intersections = {d["id"]: Intersection(d) for d in data["intersections"]}
         self.roads = {}
         for d in data["roads"]:

@@ -9,7 +9,7 @@ import os
 import random
 from collections import Counter, defaultdict, deque
 
-from .roadnet import RoadNet
+from .roadnet import LaneLink, RoadNet
 
 CAR = dict(length=4.5, width=1.9, maxPosAcc=3.0, maxNegAcc=6.0, usualPosAcc=2.0,
            usualNegAcc=3.0, minGap=2.5, maxSpeed=20.0, headwayTime=1.5)
@@ -120,7 +120,7 @@ class Engine:
     def _first_lane(self, v):
         road = v.route[0]
         nxt = v.route[1] if len(v.route) > 1 else None
-        cands = [l for l in road.lanes if nxt is None or any(ll.end.road is nxt for ll in l.links)]
+        cands = [l for l in road.lanes if not l.closed and (nxt is None or l.leads_to(nxt))]
         return min(cands or road.lanes, key=lambda l: (self._load(l), l.index))
 
     def _plan(self, v):
@@ -129,12 +129,41 @@ class Engine:
             return []
         nr = v.route[v.ri + 1]
         after = v.route[v.ri + 2] if v.ri + 2 < len(v.route) else None
-        opts = [ll for ll in v.d.links if ll.end.road is nr]
+        opts = [ll for ll in v.d.links if ll.end.road is nr and not ll.end.closed]
         if not opts:  # wrong lane and no lane changing: borrow any link to the next road
             opts = [ll for l in v.d.road.lanes for ll in l.links if ll.end.road is nr]
-        good = [ll for ll in opts if after is None or any(x.end.road is after for x in ll.end.links)] or opts
+        good = [ll for ll in opts if after is None or ll.end.leads_to(after)] or opts
         ll = min(good, key=lambda ll: (self._load(ll.end), ll.end.index))
         return [ll, ll.end]
+
+    def close_lanes(self, lanes):
+        """Close exactly these lanes (reopening any others), leaving each road at least one open lane.
+
+        Vehicles stop entering a closed lane; those already in it drive on out. If that shuts every
+        lane a turn is allowed from, the nearest open lane takes the turn over.
+        """
+        for lane in self.net.lanes:
+            lane.closed = False
+        for lane in lanes:
+            lane.closed = any(l is not lane and not l.closed for l in lane.road.lanes)
+        for inter in self.net.intersections.values():
+            for rl in inter.road_links:
+                starts = list(dict.fromkeys(ll.start for ll in rl.lane_links if not ll.covers))
+                if not starts or any(not ll.start.closed and ll.usable for ll in rl.lane_links):
+                    continue
+                lane = min((l for l in rl.start_road.lanes if not l.closed),
+                           key=lambda l: min(abs(l.index - s.index) for s in starts))
+                covers = [l for l in rl.start_road.lanes if l.closed]
+                for end in dict.fromkeys(ll.end for ll in rl.lane_links if not ll.covers):
+                    ll = LaneLink(rl, lane, end, self.net.turn_speed)
+                    ll.covers = covers
+                    lane.links.append(ll)
+                    end.in_links.append(ll)
+                    rl.lane_links.append(ll)
+                    self.net.links.append(ll)
+        for v in self.vehicles.values():  # change target lane if it just closed
+            if not v.d.is_link and v.plan and v.plan[-1].closed:
+                v.plan = self._plan(v)
 
     # ------------------------------------------------------------ dynamics
     def _spawn(self):
