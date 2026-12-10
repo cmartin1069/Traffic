@@ -43,7 +43,7 @@ class EngineTest(unittest.TestCase):
         for p in inter["trafficLight"]["lightphases"]:
             p["availableRoadLinks"] = []  # permanent red
         flows = random_flows(net, 120, demand=600, seed=1)
-        e = Engine(roadnet=net, flows=flows, record=False)
+        e = Engine(roadnet=net, flows=flows, record=False, right_on_red=False)
         for _ in range(300):
             e.next_step()
         self.assertEqual(e.get_stats()["finished"], 0)

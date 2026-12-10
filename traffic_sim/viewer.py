@@ -17,8 +17,19 @@ onmousemove=e=>{if(!drag)return;cx-=(e.clientX-drag[0])/scale;cy+=(e.clientY-dra
 cv.onwheel=e=>{e.preventDefault();const wx=(e.offsetX-W/2)/scale+cx,wy=cy-(e.offsetY-H/2)/scale;
   scale*=Math.exp(-e.deltaY*0.0015);cx=wx-(e.offsetX-W/2)/scale;cy=wy+(e.offsetY-H/2)/scale};
 function path(a,o){ctx.beginPath();ctx.moveTo(X(a[o]),Y(a[o+1]));for(let i=o+2;i<a.length;i+=2)ctx.lineTo(X(a[i]),Y(a[i+1]));}
+function stretch(l,a,b){  // draw the part of lane l from a to b metres along it
+  ctx.lineWidth=Math.max(4,l[0]*scale*0.7);ctx.beginPath();
+  for(let i=1,d=0;i+3<l.length;i+=2){const x=l[i],y=l[i+1],u=l[i+2]-x,w=l[i+3]-y,n=Math.hypot(u,w)||1,s=Math.max(0,a-d),e=Math.min(n,b-d);
+    if(e>s){ctx.moveTo(X(x+u*s/n),Y(y+w*s/n));ctx.lineTo(X(x+u*e/n),Y(y+w*e/n))}d+=n}
+  ctx.stroke()}
 const idx=fr=>{const m=new Map(),v=fr[3];for(let i=0;i<v.length;i+=6)m.set(v[i],i);return m};
-let cacheB=null,cacheM=null;
+let cacheB=null,cacheM=null,placesOf=null,places=null;
+function lanePlaces(){  // for each lane at a light: its place from the left, and metres from its middle to the road's left edge
+  if(placesOf!==D.signals){placesOf=D.signals;
+    const right=(s,h)=>s[1]*Math.sin(h[3])-s[2]*Math.cos(h[3]);
+    places=D.signals.map(s=>{const left=D.signals.filter(o=>o[0]===s[0]&&Math.cos(o[3]-s[3])>.9&&right(o,s)<right(s,s)-.1);
+      return [left.length,right(s,s)-Math.min(...[...left,s].map(o=>right(o,s)))+s[4]/2]})}
+  return places}
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them (0-1)
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
@@ -29,8 +40,9 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
-  if(D.closed&&D.closed.length){ctx.strokeStyle='#ff5fd2';ctx.setLineDash([7,5]);  // closed lanes (live page)
-    for(const i of D.closed){ctx.lineWidth=Math.max(3,D.lanes[i][0]*scale*0.7);path(D.lanes[i],1);ctx.stroke()}ctx.setLineDash([])}
+  for(const [n,start,from,to] of D.barriers||[]){  // closed stretches of lane (live page); start is null for a whole block
+    ctx.strokeStyle='#ff5fd2';ctx.setLineDash(start===null?[7,5]:[]);stretch(D.lanes[n],from,to)}
+  ctx.setLineDash([]);
   for(const s of D.signals){const ph=A[2][s[0]],ok=s[5].some(r=>D.phases[s[0]][ph].includes(r));
     const w=s[4]*scale/2,ang=-s[3],px=X(s[1]),py=Y(s[2]);
     ctx.strokeStyle=ok?'#30a46c':'#e5484d';ctx.lineWidth=Math.max(2,0.8*scale);ctx.beginPath();
@@ -46,6 +58,26 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     ctx.fillStyle=va[k+5]?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
     if(!moving){ctx.fillStyle='#e5484d';ctx.fillRect(L/2-Math.max(1.5,L*0.15),-Wd/2,Math.max(1.5,L*0.15),Wd)}
     ctx.restore()}
+  ctx.lineJoin='round';ctx.strokeStyle='#14171c';ctx.lineWidth=3;
+  // on each lane, vehicles in line and the green lights it takes to clear them:
+  // just past its stop line or, zoomed out, spread apart just before it
+  const far=scale<3.5;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  lanePlaces().forEach(([k,off],n)=>{const s=D.signals[n],c=Math.cos(s[3]),i=Math.sin(s[3]);
+    const over=far?(k+.5)*(Math.abs(i)>.7?20:14)-off*scale:0;
+    const put=(t,color,size,along)=>{const x=X(s[1])+c*along+i*over,y=Y(s[2])-i*along+c*over;
+      ctx.font=`600 ${size}px system-ui,sans-serif`;ctx.fillStyle=color;ctx.strokeText(t,x,y);ctx.fillText(t,x,y)};
+    const cars=A[6][n],greens=A[7][n];
+    put(cars,cars?'#fff':'#757c88',far?11:Math.min(16,3.2*scale),far?-9:4*scale);
+    if(greens)put(greens.toFixed(1),greens>1?'#ff6369':'#6fb7ff',far?11:Math.min(13,2.6*scale),far?-26:4*scale+18)});
+  ctx.textBaseline='alphabetic';ctx.textAlign='left';
+  const [yellow,red]=D.colors||[10,25];
+  D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
+    const x=X(p[0]+p[2])+(far?42:4),y=Y(p[1]+p[2])-5,stopped=A[5][n],color=stopped>=red?'#ff6369':stopped>=yellow?'#ffd60a':'#3dd68c';
+    for(const [num,unit,c,up] of [[A[4][n],' veh/min','#e4e6ea',17],[stopped,' stopped',color,0]]){
+      let at=x;
+      for(const [t,font,fill] of [[num,'600 15px system-ui,sans-serif',c],[unit,'11px system-ui,sans-serif',c==='#e4e6ea'?'#a3a9b4':c]]){
+        ctx.font=font;ctx.fillStyle=fill;ctx.strokeText(t,at,y-up);ctx.fillText(t,at,y-up);at+=ctx.measureText(t).width}}})
 }
 """
 
@@ -74,7 +106,7 @@ table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:1px 0}td:las
   <div class="row muted"><span><span class="sw" style="background:#4ea1ff"></span>Car</span>
     <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
     <span><span class="sw" style="background:#e5484d"></span>Stopped</span></div>
-  <div class="muted">Drag to pan, scroll to zoom</div>
+  <div class="muted">Drag to pan, scroll to zoom<br>Veh/min: averaged over the last 5 minutes<br>Stopped: averaged over the last minute<br>Small numbers: in line on each lane, and the green lights it takes to clear them (red: more than one)</div>
 </div>
 <script>
 __CANVAS__

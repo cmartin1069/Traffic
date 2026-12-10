@@ -2,12 +2,17 @@
 import random
 
 from .engine import CAR, TRUCK
+from .roadnet import TAPER, into_lanes, turn_lanes
 
 DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # E, N, W, S
 
 
-def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_green=15, yellow=3):
-    """rows x cols signalised grid, ringed by virtual (entry/exit) intersections."""
+def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_green=15, yellow=3,
+         turn_lanes_at=(), turn_lane=61.0):
+    """rows x cols signalised grid, ringed by virtual (entry/exit) intersections.
+
+    turn_lanes_at: ids of intersections where every road gets an added left-turn lane, turn_lane metres long.
+    """
     def name(i, j):
         return f"intersection_{i}_{j}"
 
@@ -29,8 +34,15 @@ def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_gre
                     "startIntersection": name(i, j), "endIntersection": name(*k),
                 })
 
-    # left lane: left + straight, middle lanes: straight, right lane: right + straight
-    start_lanes = {"turn_left": [0], "go_straight": list(range(lanes)), "turn_right": [lanes - 1]}
+    turn_lane = min(turn_lane, (spacing - 40) / 2 - TAPER)
+    for r in roads:
+        ends = [turn_lane if name(*r[k]) in turn_lanes_at else 0.0 for k in ("_from", "_to")]
+        r["_extra"] = int(ends[1] > 0)
+        if any(ends):
+            r["widen"] = ends
+        if r["_extra"]:
+            r["lanes"].insert(0, {"width": 4.0, "maxSpeed": speed, "pocket": turn_lane})
+    end_lanes = into_lanes(lanes)
     turn = {0: "go_straight", 1: "turn_left", 3: "turn_right"}
 
     inters = []
@@ -47,16 +59,22 @@ def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_gre
                     if t:
                         links.append({"type": t, "startRoad": a["id"], "endRoad": b["id"], "_axis": a["_dir"] % 2,
                                       "laneLinks": [{"startLaneIndex": s, "endLaneIndex": e, "points": []}
-                                                    for s in start_lanes[t] for e in range(lanes)]})
+                                                    for s in turn_lanes(lanes + a["_extra"])[t]
+                                                    for e in (e + b["_extra"] for e in end_lanes[t])
+                                                    if t != "go_straight"  # no changing lanes while crossing
+                                                    or s - a["_extra"] == e - b["_extra"]]})
         phases = []
         if links:
-            rights = [k for k, l in enumerate(links) if l["type"] == "turn_right"]
             for axis in (0, 1):  # 0 = east-west, 1 = north-south
-                for t, dur in (("go_straight", green), ("turn_left", left_green)):
-                    sel = [k for k, l in enumerate(links) if l["_axis"] == axis and l["type"] == t]
+                # right turns share the straight-ahead light; only left turns have their own
+                # (with one lane and no added left-turn lane, everyone shares one light)
+                one = lanes == 1 and name(i, j) not in turn_lanes_at
+                shared = ("go_straight", "turn_right") + (("turn_left",) if one else ())
+                for moves, dur in ((shared, green), (("turn_left",), left_green))[:1 if one else 2]:
+                    sel = [k for k, l in enumerate(links) if l["_axis"] == axis and l["type"] in moves]
                     if sel:
-                        phases.append({"time": dur, "availableRoadLinks": sorted(sel + rights)})
-                        phases.append({"time": yellow, "availableRoadLinks": rights})
+                        phases.append({"time": dur, "availableRoadLinks": sel})
+                        phases.append({"time": yellow, "availableRoadLinks": []})
         for l in links:
             del l["_axis"]
         inters.append({
@@ -65,7 +83,7 @@ def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_gre
             "trafficLight": {"lightphases": phases}, "virtual": v,
         })
     for r in roads:
-        del r["_dir"], r["_from"], r["_to"]
+        del r["_dir"], r["_from"], r["_to"], r["_extra"]
     return {"intersections": inters, "roads": roads}
 
 

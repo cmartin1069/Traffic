@@ -25,14 +25,29 @@ adds distinct **car** and **truck** behaviour plus a browser replay viewer.
 python -m traffic_sim live
 ```
 
-This opens a page in your web browser with sliders for demand, trucks, light times, speed limit, acceleration, following
+This opens a page in your web browser with sliders for demand, trucks, right-lane use, light times, speed limit, acceleration, following
 gaps and the road layout. Move one and watch the traffic react. Keep the black window open while you use it; close it to stop.
 
-- Click a lane on the map to close it for that block (pink dashes); click again to reopen it. Vehicles already in it drive
-  out, and the rest use another lane.
+- Click a lane on the map to add a barrier (pink): a 50 ft obstruction, or a closure that starts 150 ft into the block and
+  runs to the next light. Click it again to remove it. Vehicles merge into the next lane when they reach it.
+- The number beside each intersection is how many vehicles a minute get through it, averaged over the last 5 minutes.
+- Below it is how many vehicles are stopped there or on the blocks leading to it, averaged over the last minute. It's green,
+  yellow or red; the two color sliders set the cutoffs. The small
+  numbers at each light are how many are in line on each lane (each counts until it's past the light), then how many green lights it
+  takes to clear that line: 0.5 is half of one green, and over 1 (red) means the green is too short for it. This assumes
+  the road ahead is clear, counts on about as many turns on red as there have been lately, and leaves out waiting for
+  oncoming traffic.
+- The dials by each intersection add seconds to, or take them off, its own lights: the green light (●) and the left-turn
+  arrow (↰), east-west (↔) and north-south (↕). Scroll on a dial, or drag it up or down; double-click sets it back to 0.
+- The right-lane slider is the share of vehicles going straight that do it from the right lane, holding up right turns, on
+  roads with 3 or 4 lanes. The rest use the center lanes.
+- Choose "Left-turn lanes" and click an intersection to widen all its roads with an added left-turn-only lane, 200 ft long
+  (`left_turn_lane_feet` in the settings). The old left lane becomes a straight lane, and one-lane roads gain a left-turn
+  arrow. Click again to remove it. Traffic keeps running.
 - Every start brings different traffic (the live page ignores `random_seed`).
 - The truck slider only affects vehicles that arrive after you move it.
-- The road sliders (lanes, grid size, block length) restart the traffic and reopen closed lanes.
+- The road sliders (lanes, grid size, block length) restart the traffic and remove barriers and left-turn lanes
+  and zero the dials.
 - Raising the speed limit above 37 mph also raises top speeds, so vehicles can use it.
 
 ### Tweak the parameters
@@ -63,7 +78,7 @@ python -m traffic_sim demo --trucks 40 --demand 450 --green 45
 `--minutes`, `--seed`, `--rows`, `--cols`, `--lanes`, `--speed-limit` (mph), `--demand` (vehicles/hour per entry road),
 `--trucks` (percent), `--green`, `--left-green`, `--yellow` (seconds), `--save-scenario DIR` (also save CityFlow-format JSON).
 
-Tip: a 3×3 grid has 12 entry roads, so `--demand 300` means 3,600 vehicles/hour in total. Above roughly 450 per entry the
+Tip: a 3×3 grid has 12 entry roads, so `--demand 300` means 3,600 vehicles/hour in total. Above roughly 400 per entry (200 with one lane) the
 grid saturates and queues spill back between intersections, as they would in a real city.
 
 Run any CityFlow scenario:
@@ -78,12 +93,14 @@ python -m traffic_sim run examples/cityflow/config.json --minutes 15
 |---|---|
 | Car-following | Intelligent Driver Model (IDM) using CityFlow's vehicle parameters (`usualPosAcc`, `usualNegAcc`, `minGap`, `headwayTime`, `maxSpeed`) |
 | Cars vs trucks | Trucks: 12 m long, slower acceleration (0.8 vs 2.0 m/s²), gentler braking, 15 m/s top speed, larger gaps and headway. Set `"type": "truck"` on a flow's vehicle, or any vehicle ≥ 8 m long counts as a truck. |
-| Signals | CityFlow `lightphases` (fixed time), or external control via `set_tl_phase` with `rlTrafficLight: true` |
-| Intersections | Stop on red unless too close to stop safely (dilemma zone); don't enter a blocked intersection; yield at merges; slow down for turns |
-| Routing | Routes are filled in with shortest paths between the listed roads (as CityFlow does), picking at random when several are equally short; lanes are chosen for the upcoming turn |
+| Signals | Left lane has its own arrow; straight and right share a light. One-lane roads have a single light and no arrow. CityFlow `lightphases` (fixed time), or external control via `set_tl_phase` with `rlTrafficLight: true` |
+| Intersections | Stop on red unless too close to stop safely (dilemma zone); turn right on red after stopping, when clear, and left on a red arrow after stopping, when the main light is green and nothing's coming (both off for CityFlow files unless they set `rightOnRed`); don't enter a blocked intersection; left turns end in the left lane, and yield to oncoming traffic where there's no arrow; yield at merges; slow down for turns |
+| Lanes | The left lane is left-turn only for the last 50 ft before a light, and free for any direction before that. The rightmost lane goes straight or right; lanes between go straight. If a lane is closed at the light, the same rule applies to the lanes still open |
+| Lane changes | Never inside an intersection: vehicles going straight keep their lane across it. Past it, they move over when there's a safe gap, and traffic next to a barrier lets them in one at a time. One that has held up the road for 45 seconds trying to reach its turn lane, or blocked a green light for 8, takes another turn and re-routes |
+| Routing | Routes are filled in with shortest paths between the listed roads (as CityFlow does), picking at random when several are equally short. At the start of each block, and every 10 seconds in a long line, a driver goes another way to the same place if the lines at the lights make that at least 20 seconds quicker (off for CityFlow files unless they set `reroute`); vehicles join the shortest line, measured in distance, among the lanes that suit their turn, and move over if another gets shorter as they roll up |
 | Time step | `interval` seconds (default 1.0) |
 
-Not modelled (yet): lane changing mid-block, crossing conflicts within a green phase (e.g. permissive lefts), pedestrians.
+Not modelled (yet): overtaking, pedestrians.
 
 ## Python API
 

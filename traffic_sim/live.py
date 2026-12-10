@@ -5,25 +5,28 @@ positions along, so closing or pausing the page pauses the simulation.
 """
 import copy
 import json
+import math
 import random
 import threading
 import webbrowser
-from collections import deque
+from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import settings as S
-from .engine import Engine, Vehicle
+from .engine import RECENT, Engine, Vehicle
 from .generator import grid
+from .roadnet import RoadNet
 from .viewer import CANVAS
-
-RECENT = 300.0  # s; trip-time averages cover the last 5 minutes so they react to the sliders
 
 # settings section, key, label, min, max, step, unit, group
 SLIDERS = [
     ("traffic", "vehicles_per_hour_per_entry", "Vehicles per hour, per entry road", 0, 800, 10, "", "Traffic"),
     ("traffic", "truck_percent", "Trucks (new arrivals)", 0, 100, 1, "%", "Traffic"),
+    ("traffic", "right_lane_straight_percent", "Straight traffic using the right lane (3-4 lanes)", 0, 100, 1, "%", "Traffic"),
     ("signals", "through_green_seconds", "Green light", 10, 90, 1, " sec", "Traffic lights"),
     ("signals", "left_turn_green_seconds", "Left-turn arrow", 5, 40, 1, " sec", "Traffic lights"),
+    ("map", "yellow_at_stopped", "Yellow from", 1, 100, 1, " stopped", "Intersection colors"),
+    ("map", "red_at_stopped", "Red from", 1, 100, 1, " stopped", "Intersection colors"),
     ("roads", "speed_limit_mph", "Speed limit", 20, 60, 1, " mph", "Driving"),
     ("cars", "acceleration_mph_per_sec", "Acceleration", 1, 12, 0.1, " mph per sec", "Cars"),
     ("cars", "following_time_seconds", "Following gap", 0.8, 3, 0.1, " sec", "Cars"),
@@ -47,36 +50,99 @@ def with_sliders(cfg, values):
                 cfg[sec]["grid_cols"] = cfg[sec][key]
     return cfg
 
+SHORTEST_LIGHT = 5  # s; however far down its dial is turned
+
 
 class LiveEngine(Engine):
     """Engine whose traffic arrives as it runs and whose settings can change mid-run."""
 
     def __init__(self, cfg, seed=None):
-        sim, rd, sg = cfg["simulation"], cfg["roads"], cfg["signals"]
-        net = grid(rd["grid_rows"], rd["grid_cols"], rd["block_length_feet"] * S.FT, rd["lanes_per_direction"],
-                   rd["speed_limit_mph"] * S.MPH, sg["through_green_seconds"], sg["left_turn_green_seconds"],
-                   sg["yellow_seconds"])
-        super().__init__(roadnet=net, interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
+        sim, rd = cfg["simulation"], cfg["roads"]
+        super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
                          turn_speed=rd["turn_speed_mph"] * S.MPH, record=False)
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
-        self.entries = [r for r in self.net.roads.values() if r.start.virtual]
-        self.exits = [r for r in self.net.roads.values() if r.end.virtual]
-        self.closed = []  # positions in net.lanes
+        self.wanted, self.barriers, self.turns = [], [], []
+        self.dials = {}  # intersection, numbered as on the map -> seconds added to its [E-W green, E-W arrow, N-S green, N-S arrow]
+        self._edges()
         self.trips = deque()  # (finish time, type, seconds) for recently finished vehicles
         self.tune(cfg)
+
+    def _roads(self, cfg, turns=()):
+        rd, sg = cfg["roads"], cfg["signals"]
+        return grid(rd["grid_rows"], rd["grid_cols"], rd["block_length_feet"] * S.FT, rd["lanes_per_direction"],
+                    rd["speed_limit_mph"] * S.MPH, sg["through_green_seconds"], sg["left_turn_green_seconds"],
+                    sg["yellow_seconds"], turns, rd["left_turn_lane_feet"] * S.FT)
+
+    def _edges(self):
+        self.entries = [r for r in self.net.roads.values() if r.start.virtual]
+        self.exits = [r for r in self.net.roads.values() if r.end.virtual]
+
+    def widen(self, turns):
+        """Have left-turn lanes at exactly these intersections (numbered as on the map). True if that's a change.
+
+        Builds the new roads, then moves the running traffic onto them."""
+        turns = sorted({n for n in turns if 0 <= n < len(self._shown())})
+        if turns == self.turns:
+            return False
+        self.turns = turns
+        old = self.net
+        self.net = net = RoadNet(self._roads(self.cfg, {self._shown()[n].id for n in turns}), self.net.turn_speed)
+        self._edges()
+        inters = net.intersections
+        for i in old.intersections.values():
+            new = inters[i.id]
+            new.phase, new.elapsed = (i.phase % len(new.phases) if new.phases else 0), i.elapsed
+
+        def moved(d):  # the same or nearest lane or path on the new roads
+            if not d.is_link:
+                return min(net.roads[d.road.id].lanes, key=lambda l: abs(l.place - d.place))
+            rl = net.next_roads[d.start.road.id][d.end.road.id]
+            return min(rl.lane_links, key=lambda l: (abs(l.start.place - d.start.place), abs(l.end.place - d.end.place)))
+
+        for v in [*self.vehicles.values(), *(v for q in self.pending.values() for v in q)]:
+            v.route = [net.roads[r.id] for r in v.route]
+            v.plan, v.gave, v.stopped_for = [], None, None
+            if v.d:
+                d = moved(v.d)
+                v.pos = min(v.pos * d.length / v.d.length, d.length - 0.01)
+                v.queued = d if v.queued is v.d else None
+                v.d = d
+                if d.is_link:
+                    v.plan = [d.end]
+        self.crossings = deque((t, inters[i.id]) for t, i in self.crossings)
+        self.stopped = deque(Counter({inters[i.id]: n for i, n in c.items()}) for c in self.stopped)
+        self._giving = {}
+        self.on_red.clear()
+        self.red_turns.clear()
+        self._build_occ()
+        for lst in self._occ.values():  # those from a removed lane squeeze in, backing up the ones behind
+            for v, ahead in zip(lst[-2::-1], lst[:0:-1]):
+                v.pos = max(0.0, min(v.pos, ahead.pos - ahead.length - 1.0))
+        wanted, self.wanted = self.wanted, None
+        self.place(wanted)
+        self.tune(self.cfg)
+        return True
 
     def tune(self, cfg):
         """Apply settings to the running traffic (everything except the road layout)."""
         self.cfg = cfg
+        share = cfg["traffic"]["right_lane_straight_percent"] / 100
+        if share != self.right_straight:
+            self.right_straight = share
+            self.right_lane.clear()
         limit, turn = cfg["roads"]["speed_limit_mph"] * S.MPH, cfg["roads"]["turn_speed_mph"] * S.MPH
         for lane in self.net.lanes:
             lane.max_speed = limit
         for ll in self.net.links:
             ll.max_speed = limit if ll.road_link.type == "go_straight" else min(limit, turn)
         sg = cfg["signals"]
-        cycle = [sg["through_green_seconds"], sg["yellow_seconds"], sg["left_turn_green_seconds"], sg["yellow_seconds"]] * 2
-        for inter in self._controlled():  # same phase order as generator.grid
-            inter.phases = [(t, links) for t, (_, links) in zip(cycle, inter.phases)]
+        base = [sg["through_green_seconds"], sg["left_turn_green_seconds"]] * 2
+        for n, inter in enumerate(self._controlled()):  # same phase order as generator.grid
+            lights = [max(SHORTEST_LIGHT, b + extra) for b, extra in zip(base, self.dials.get(n, [0] * 4))]
+            if len(inter.phases) <= 4:  # one lane: no left-turn arrow
+                lights = lights[::2]
+            times = [t for light in lights for t in (light, sg["yellow_seconds"])]
+            inter.phases = [(t, links) for t, (_, links) in zip(times, inter.phases)]
         # raising the limit past its default raises top speeds too, or vehicles couldn't use it
         boost = max(1.0, cfg["roads"]["speed_limit_mph"] / S.DEFAULTS["roads"]["speed_limit_mph"])
         self.params = {}
@@ -86,10 +152,17 @@ class LiveEngine(Engine):
         for v in [*self.vehicles.values(), *(v for q in self.pending.values() for v in q)]:
             self._adjust(v)
 
-    def set_closed(self, closed):
-        if closed != self.closed:
-            self.closed = closed
-            self.close_lanes([self.net.lanes[i] for i in closed if 0 <= i < len(self.net.lanes)])
+    def place(self, wanted):
+        """Set barriers from [lane number, metres along it or None for the whole block]. True if they changed."""
+        if wanted == self.wanted:
+            return False
+        self.wanted = wanted
+        lanes = self.net.lanes
+        number = {lane: i for i, lane in enumerate(lanes)}
+        accepted = self.set_barriers([(lanes[i], start) for i, start in wanted
+                                      if 0 <= i < len(lanes) and not lanes[i].pocket])
+        self.barriers = [[number[lane], start, a, b] for lane, start, a, b in accepted]
+        return True
 
     def _adjust(self, v):
         p = self.params[v.type]
@@ -140,35 +213,50 @@ class Simulation:
         with self.lock:
             # new traffic every start, so Restart does not replay the same vehicles
             self.eng = LiveEngine(with_sliders(self.base, req.get("values", {})), random.randrange(2**32))
-            self.eng.set_closed(req.get("closed", []))
+            self.eng.dials = req.get("dials", {})
+            self.eng.tune(self.eng.cfg)
+            self.eng.widen(req.get("turns", []))
+            self.eng.place(req.get("barriers", []))
             self.sid += 1
-            net = self.eng.replay_data()
-            roads = {}  # for each lane: which road it's on, its place from the left, lanes on that road
-            net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.index, len(l.road.lanes)] for l in self.eng.net.lanes]
-            frames = [self.eng.frame()]
-            self.eng.next_step()
-            return {"sid": self.sid, "net": net, "frames": frames + [self.eng.frame()]}
+            return {"sid": self.sid, **self._map()}
+
+    def _map(self):
+        """The roads to draw, and the first two frames of traffic on them."""
+        net = self.eng.replay_data()
+        roads = {}  # for each lane: which road it's on, its place from the left (-1: added left-turn lane), lanes on that road
+        net["barriers"], net["turns"] = self.eng.barriers, self.eng.turns
+        net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.place, sum(not x.pocket for x in l.road.lanes)]
+                            for l in self.eng.net.lanes]
+        frames = [self.eng.frame()]
+        self.eng.next_step()
+        return {"net": net, "frames": frames + [self.eng.frame()]}
 
     def step(self, req):
         with self.lock:
             if req.get("sid") != self.sid:
                 return {"stale": True}
             cfg = with_sliders(self.base, req.get("values", {}))
-            if cfg != self.eng.cfg:
+            if cfg != self.eng.cfg or req.get("dials", {}) != self.eng.dials:
+                self.eng.dials = req.get("dials", {})
                 self.eng.tune(cfg)
-            self.eng.set_closed(req.get("closed", []))
-            frames = []
-            for _ in range(min(60, max(1, int(req.get("n", 1))))):
+            widened = self.eng.widen(req.get("turns", []))
+            out = {"barriers": self.eng.barriers, "signals": self.eng.signals()} if self.eng.place(req.get("barriers", [])) else {}
+            if widened:
+                out.update(self._map())
+            frames = out.pop("frames", [])
+            for _ in range(min(60, max(0, req.get("n", 1)))):
                 self.eng.next_step()
                 frames.append(self.eng.frame())
-            return {"frames": frames}
+            if not frames:  # paused: what the lights as now set mean for the lines as they stand
+                out["lines"] = self.eng.lines()
+            return {**out, "frames": frames}
 
 
 def make_server(cfg, port):
     sim = Simulation(cfg)
     sliders = [{"id": f"{sec}.{key}", "label": label, "min": lo, "max": hi, "step": step, "unit": unit,
                 "group": group, "value": cfg[sec][key]} for sec, key, label, lo, hi, step, unit, group in SLIDERS]
-    page = PAGE.replace("__CANVAS__", CANVAS).replace("__SLIDERS__", json.dumps(sliders)).encode()
+    page = PAGE.replace("__CANVAS__", CANVAS).replace("__SLIDERS__", json.dumps(sliders)).replace("__SHORTEST__", str(SHORTEST_LIGHT)).encode()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -205,8 +293,12 @@ def make_server(cfg, port):
                 req = json.loads(self.rfile.read(size))
                 values = req.get("values", {})
                 values = {k: float(v) for k, v in values.items()}
-                req = {"sid": req.get("sid"), "n": int(req.get("n", 1)), "values": values,
-                       "closed": [int(i) for i in req.get("closed", [])]}
+                req = {"sid": req.get("sid"), "turns": [int(n) for n in req.get("turns", [])], "n": int(req.get("n", 1)), "values": values,
+                       "dials": {int(n): [float(x) for x in d] for n, d in req.get("dials", {}).items()},
+                       "barriers": [(int(i), start if start is None else float(start)) for i, start in req.get("barriers", [])]}
+                if not (all(start is None or math.isfinite(start) for _, start in req["barriers"])
+                        and all(len(d) == 4 and all(abs(x) <= 100 for x in d) for d in req["dials"].values())):
+                    return self.reply(b"{}", 400)
             except (ValueError, TypeError, AttributeError, OverflowError):
                 return self.reply(b"{}", 400)
             self.reply(json.dumps(action(req), separators=(",", ":")).encode())
@@ -261,6 +353,7 @@ input[type=range]{width:100%;margin:3px 0 0;accent-color:#4ea1ff}
 table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:1px 0}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .sw{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .muted{color:#8b919c;font-size:12px}
+fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-size:12px}fieldset label{display:block}
 #tip{position:absolute;pointer-events:none;background:#262b34;border:1px solid #3a404b;border-radius:6px;padding:3px 8px;white-space:nowrap}
 #msg{background:#4a2226;border:1px solid #e5484d;border-radius:6px;padding:8px 10px;margin:8px 0}
 </style></head><body>
@@ -276,16 +369,20 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:1px 0}td:las
   <div class="row muted"><span><span class="sw" style="background:#4ea1ff"></span>Car</span>
     <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
     <span><span class="sw" style="background:#e5484d"></span>Stopped</span>
-    <span><span class="sw" style="background:#ff5fd2"></span>Closed lane</span></div>
-  <div class="muted">Click a lane on the map to close or reopen it. Drag to pan, scroll to zoom in.</div>
+    <span><span class="sw" style="background:#ff5fd2"></span>Barrier</span></div>
+  <fieldset><legend>Click the map to add or remove</legend>
+    <label><input type="radio" name="kind" id="short" checked> 50 ft lane obstruction</label>
+    <label><input type="radio" name="kind"> Block-long lane closure</label>
+    <label><input type="radio" name="kind" id="turnlane"> Left-turn lanes at an intersection</label></fieldset>
+  <button id="open" hidden></button>
+  <div class="muted">Drag to pan, scroll to zoom in.<br>Veh/min: all vehicles through that intersection, averaged over the last 5 minutes.<br>Stopped: vehicles standing still there or on the blocks leading to it, averaged over the last minute. <br>Small numbers at the lights: how many vehicles are in line on each lane (each counts until it's past the light), then how many green lights it takes to clear that line. Blue: clears in one green. Red: needs more than one.<br>Dials by each intersection: seconds added to or taken off its lights. ● is the green light, ↰ the left arrow, ↔ east-west, ↕ north-south. Scroll on a dial or drag it up or down.</div>
   <div id="sliders"></div>
-  <div class="row"><button id="reset">Reset sliders</button>
-    <button id="open" hidden>Reopen all lanes</button></div>
+  <div class="row"><button id="reset">Reset sliders</button></div>
 </div>
 <script>
 __CANVAS__
 const SL=__SLIDERS__,$=id=>document.getElementById(id);
-let values={},closed=[],sid=null,q=[],f=0,busy=false,playing=true,last=performance.now();
+let values={},barriers=[],turns=[],dials={},sid=null,q=[],f=0,busy=false,playing=true,last=performance.now();
 const restarts=s=>s.group.startsWith('Roads');
 const text=(s,v)=>s.id==='roads.grid_rows'?`${v} × ${v}`:v+s.unit;
 function say(t){$('msg').textContent=t;$('msg').hidden=!t}
@@ -296,14 +393,18 @@ const lost=()=>say('Lost contact with the simulator. Start it again, then refres
 let startNo=0;
 async function start(){
   const me=++startNo;sid=null;
-  try{const r=await post('/start',{values,closed});if(me!==startNo)return;
-    setNet(r.net);D.closed=closed;q=r.frames;f=0;sid=r.sid;say('')}catch(e){lost()}}
+  try{const r=await post('/start',{values,barriers,turns,dials});if(me!==startNo)return;
+    setNet(r.net);took(r.net);q=r.frames;f=0;sid=r.sid;say('')}catch(e){lost()}}
 const ahead=()=>Math.ceil(spd.value*0.1/D.interval);  // keep little in hand so slider moves show quickly
 async function more(){
-  if(busy||sid===null)return;busy=true;const mine=sid;
-  try{const r=await post('/step',{sid:mine,n:ahead(),values,closed});
-    if(mine===sid){if(r.stale){sid=null;say('Live traffic was opened in another window. Press Restart to use this one.')}else q.push(...r.frames)}}
+  if(busy||sid===null)return;busy=true;const mine=sid,roads=D;
+  try{const r=await post('/step',{sid:mine,n:ahead(),values,barriers,turns,dials});
+    if(mine===sid){if(r.stale){sid=null;say('Live traffic was opened in another window. Press Restart to use this one.')}else if(r.net)newRoads(r);else if(roads===D){q.push(...r.frames);took(r)}}}
   catch(e){if(mine===sid){sid=null;lost()}}finally{busy=false}}
+async function recount(){  // while paused, show what changing the lights does to the numbers by each lane
+  if(playing||sid===null)return;const mine=sid;
+  try{const r=await post('/step',{sid:mine,n:0,values,barriers,turns,dials});
+    if(mine===sid&&!playing&&r.lines)for(const A of q.slice(0,2))[A[6],A[7]]=r.lines}catch(e){lost()}}
 let group='';
 for(const s of SL){
   if(s.group!==group){group=s.group;const h=document.createElement('h2');h.textContent=group;$('sliders').append(h)}
@@ -312,43 +413,108 @@ for(const s of SL){
   l.querySelector('span span').textContent=s.label;
   const i=s.input=l.querySelector('input'),o=s.out=l.querySelector('output');
   i.min=s.min;i.max=s.max;i.step=s.step;i.value=s.value;o.textContent=text(s,s.value);
-  i.oninput=()=>{o.textContent=text(s,+i.value);values[s.id]=+i.value};
-  if(restarts(s))i.onchange=()=>{setClosed([]);start()};  // new roads, so old closures no longer fit
+  i.oninput=()=>{o.textContent=text(s,+i.value);values[s.id]=+i.value;recount()};
+  if(restarts(s))i.onchange=()=>{barriers=[];turns=[];dials={};start()};  // new roads, so old barriers no longer fit
   $('sliders').append(l)}
-$('reset').onclick=()=>{const re=SL.some(s=>restarts(s)&&s.id in values);values={};
-  for(const s of SL){s.input.value=s.value;s.out.textContent=text(s,s.value)}if(re){setClosed([]);start()}};
+$('reset').onclick=()=>{const re=SL.some(s=>restarts(s)&&s.id in values);values={};dials={};
+  for(const s of SL){s.input.value=s.value;s.out.textContent=text(s,s.value)}if(re){barriers=[];turns=[];start()}};
 $('again').onclick=start;
 const spd=$('spd');
-// --- click a lane to close it
-let hover=-1,press=null;
-function setClosed(c){closed=c;if(D)D.closed=c;$('open').hidden=!c.length;$('open').textContent=`Reopen ${c.length===1?'the closed lane':`all ${c.length} closed lanes`}`}
-$('open').onclick=()=>setClosed([]);
-function laneAt(px,py){  // nearest lane within 10 pixels, or -1
-  let best=-1,bd=10;
-  D.lanes.forEach((l,n)=>{for(let i=1;i+3<l.length;i+=2){
-    const x=X(l[i]),y=Y(l[i+1]),dx=X(l[i+2])-x,dy=Y(l[i+3])-y,
-      t=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(px-x-t*dx,py-y-t*dy);
-    if(d<bd){bd=d;best=n}}});
+// --- click a lane to add or remove a barrier
+let hover=null,press=null;
+const FT=0.3048;
+function took(r){  // the simulator's word on which barriers are in place
+  if(!r.barriers)return;
+  D.barriers=r.barriers;if(r.signals)D.signals=r.signals;
+  const n=r.barriers.length;$('open').hidden=!n;$('open').textContent=`Remove ${n===1?'the barrier':`all ${n} barriers`}`}
+function newRoads(r){D=r.net;took(r.net);q=r.frames;f=0;hover=null}  // same traffic on altered roads: keep the view
+async function widen(n){  // add or remove left-turn lanes at intersection n
+  turns=turns.includes(n)?turns.filter(x=>x!==n):[...turns,n];const mine=sid;if(mine===null)return;
+  try{const r=await post('/step',{sid:mine,n:0,values,barriers,turns,dials});if(mine===sid&&r.net)newRoads(r)}catch(e){lost()}}
+function crossingAt(px,py){  // number of the intersection under the mouse, or -1
+  return D.intersections.findIndex(p=>Math.max(Math.abs(px-X(p[0])),Math.abs(py-Y(p[1])))<Math.max(16,p[2]*scale+6))}
+async function place(wanted){
+  barriers=wanted;const mine=sid;if(mine===null)return;
+  try{const r=await post('/step',{sid:mine,n:0,values,barriers:wanted,turns,dials});
+    if(mine!==sid||r.stale)return;
+    if(r.net)newRoads(r);
+    took(r);
+    if(D.barriers.length<wanted.length&&barriers===wanted){
+      barriers=D.barriers.map(b=>[b[0],b[1]]);$('tip').textContent='Not here: vehicles would have no way past';hover=null}}
+  catch(e){lost()}}
+$('open').onclick=()=>place([]);
+function laneAt(px,py){  // nearest lane within 10 pixels: {n: lane number, s: metres along it}, or null
+  let best=null,bd=10;
+  D.lanes.forEach((l,n)=>{if(D.lane_road[n][1]>=0)for(let i=1,m=0;i+3<l.length;i+=2){
+    const x=X(l[i]),y=Y(l[i+1]),dx=X(l[i+2])-x,dy=Y(l[i+3])-y,len=Math.hypot(dx,dy),
+      t=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/(len*len||1))),d=Math.hypot(px-x-t*dx,py-y-t*dy);
+    if(d<bd){bd=d;best={n,s:m+t*len/scale}}
+    m+=len/scale}});
   return best}
-const lastOpen=n=>!closed.includes(n)&&D.lane_road.every((r,i)=>r[0]!==D.lane_road[n][0]||i===n||closed.includes(i));
+const under=h=>(D.barriers||[]).find(b=>b[0]===h.n&&h.s>b[2]-6/scale-2&&h.s<b[3]+6/scale+2)
+  ||!$('short').checked&&(D.barriers||[]).find(b=>b[0]===h.n&&b[1]===null);
 function laneName(n){const [,k,of]=D.lane_road[n],l=D.lanes[n],e=l.length,dx=l[e-2]-l[1],dy=l[e-1]-l[2],
   way=Math.abs(dx)>Math.abs(dy)?(dx>0?'eastbound':'westbound'):(dy>0?'northbound':'southbound'),
   which=of===1?'only':of===2?['left','right'][k]:of===3?['left','middle','right'][k]:`number ${k+1} (from left)`;
   return `${way} ${which} lane`}
+// --- dials by each intersection: seconds more or less than the sliders for [E-W green, E-W arrow, N-S green, N-S arrow]
+const MOST=60,LEAST=__SHORTEST__;
+const base=k=>+SL.find(s=>s.id===(k%2?'signals.left_turn_green_seconds':'signals.through_green_seconds')).input.value;
+const dial=(n,k)=>(dials[n]||[0,0,0,0])[k];
+function turnDial({n,k},v){
+  const d=[...(dials[n]||[0,0,0,0])];d[k]=Math.round(Math.max(LEAST-base(k),Math.min(MOST,v)));
+  dials={...dials,[n]:d};if(d.every(x=>!x))delete dials[n];recount()}
+function dialSpots(){  // [{n: intersection, k: which dial, x, y: where on the screen}], or none if there's no room to draw them
+  const I=D.intersections,far=scale<3.5,out=[];
+  if(!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
+  I.forEach((p,n)=>{for(let k=0;k<4;k++)if(!(k%2)||D.phases[n].length>4)  // no arrow: no dial for it
+    out.push({n,k,x:X(p[0]+p[2])+30+26*(k%2),y:Y(p[1]-p[2])+(far?54:30)+26*(k>>1)})});
+  return out}
+const dialAt=(px,py)=>dialSpots().find(d=>Math.hypot(px-d.x,py-d.y)<13);
+function dialTip(d){const b=base(d.k),v=dial(d.n,d.k),now=Math.max(LEAST,b+v);
+  return `${d.k<2?'East-west':'North-south'} ${d.k%2?'left arrow':'green light'}: ${now} sec (${v<0?'−':'+'}${Math.abs(v)}). Scroll or drag up/down. Double-click: 0`}
+function drawDials(){
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='butt';
+  for(const d of dialSpots()){
+    const v=dial(d.n,d.k),top=-Math.PI/2;
+    ctx.beginPath();ctx.arc(d.x,d.y,11,0,7);ctx.fillStyle='#1c2129';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#4a515d';ctx.stroke();
+    if(v){ctx.beginPath();ctx.arc(d.x,d.y,11,top,top+v/MOST*Math.PI*1.9,v<0);ctx.lineWidth=3;ctx.strokeStyle=v>0?'#3dd68c':'#ffd60a';ctx.stroke()}
+    ctx.font='600 10px system-ui,sans-serif';ctx.fillStyle=v?'#fff':'#8b919c';ctx.fillText(v>0?'+'+v:v,d.x,d.y);
+    ctx.fillStyle='#a3a9b4';ctx.font='13px system-ui,sans-serif';
+    if(!(d.k%2))ctx.fillText(d.k?'↕':'↔',d.x-21,d.y);
+    if(d.k<2){ctx.fillStyle='#3dd68c';ctx.font='11px system-ui,sans-serif';ctx.fillText(d.k?'↰':'●',d.x,d.y-19)}}
+  ctx.textBaseline='alphabetic'}
+let turning=null;
+cv.addEventListener('wheel',e=>{const d=D&&dialAt(e.offsetX,e.offsetY);if(!d)return;
+  e.preventDefault();e.stopImmediatePropagation();turnDial(d,dial(d.n,d.k)-Math.sign(e.deltaY));point(e)},{capture:true,passive:false});
+cv.addEventListener('mousedown',e=>{const d=D&&dialAt(e.offsetX,e.offsetY);if(d){drag=null;turning={d,y:e.clientY,v:dial(d.n,d.k)}}});
+addEventListener('mousemove',e=>{if(turning)turnDial(turning.d,turning.v+Math.round((turning.y-e.clientY)/4))},true);
+addEventListener('mouseup',()=>turning=null);
+cv.addEventListener('dblclick',e=>{const d=D&&dialAt(e.offsetX,e.offsetY);if(d){turnDial(d,0);point(e)}});
 function point(e){
-  hover=D&&D.lane_road&&!drag?laneAt(e.offsetX,e.offsetY):-1;
-  const t=$('tip');t.hidden=hover<0;cv.style.cursor=drag?'grabbing':hover<0?'grab':'pointer';
-  if(hover<0)return;
-  t.textContent=lastOpen(hover)?`${laneName(hover)}: at least one lane must stay open`:`${closed.includes(hover)?'Reopen':'Close'} ${laneName(hover)}`;
-  t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-4)+'px';t.style.top=Math.max(4,e.clientY-30)+'px'}
+  const t=$('tip'),set=s=>{t.textContent=s;t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-4)+'px';t.style.top=Math.max(4,e.clientY-30)+'px'};
+  const d=D&&!drag&&(turning?turning.d:dialAt(e.offsetX,e.offsetY));
+  if(d){hover=null;t.hidden=false;cv.style.cursor='ns-resize';set(dialTip(d));return}
+  if(D&&$('turnlane').checked&&!drag){
+    const n=crossingAt(e.offsetX,e.offsetY);hover=n<0?null:{cross:n};t.hidden=!hover;cv.style.cursor=hover?'pointer':'grab';
+    if(hover)set(turns.includes(n)?'Remove left-turn lanes here':'Add left-turn lanes here');
+    return}
+  hover=D&&D.lane_road&&!drag?laneAt(e.offsetX,e.offsetY):null;
+  t.hidden=!hover;cv.style.cursor=drag?'grabbing':hover?'pointer':'grab';
+  if(!hover)return;
+  const old=under(hover);
+  set(old?`Remove ${old[1]===null?'closure':'obstruction'}: ${laneName(hover.n)}`:`${$('short').checked?'Add 50 ft obstruction':'Close for the block'}: ${laneName(hover.n)}`)}
 cv.addEventListener('mousemove',point);
-cv.addEventListener('mouseleave',()=>{hover=-1;$('tip').hidden=true});
+cv.addEventListener('mouseleave',()=>{hover=null;$('tip').hidden=true});
 cv.addEventListener('mousedown',e=>press=[e.clientX,e.clientY]);
-cv.addEventListener('click',e=>{
-  if(!D||press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>4)return;  // that was a drag
-  const n=laneAt(e.offsetX,e.offsetY);
-  if(n>=0&&!lastOpen(n))setClosed(closed.includes(n)?closed.filter(i=>i!==n):[...closed,n]);
-  point(e)});
+cv.addEventListener('click',async e=>{
+  if(!D||press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>4||dialAt(e.offsetX,e.offsetY))return;  // that was a drag, or a dial
+  if($('turnlane').checked){const n=crossingAt(e.offsetX,e.offsetY);hover=null;$('tip').hidden=true;if(n>=0)await widen(n);return}
+  const h=laneAt(e.offsetX,e.offsetY);if(!h)return;
+  const old=under(h);
+  hover=null;$('tip').hidden=true;$('tip').textContent='';
+  await place(old?barriers.filter(b=>!(b[0]===old[0]&&b[1]===old[1])):[...barriers,[h.n,$('short').checked?h.s-25*FT:null]]);
+  $('tip').hidden=!$('tip').textContent.startsWith('Not here')});
 $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
 const trip=s=>s===null?'-':fmt(s);
 function loop(now){
@@ -358,9 +524,13 @@ function loop(now){
       while(f>=1&&q.length>2){q.shift();f-=1}
       f=Math.min(f,1);
       if(q.length<ahead()+2)more()}
-    const A=q[0],st=A[1],x=A[4];
-    drawFrame(A,q[1],f);
-    if(hover>=0&&hover<D.lanes.length){ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=Math.max(2,D.lanes[hover][0]*scale*0.5);path(D.lanes[hover],1);ctx.stroke()}
+    const A=q[0],st=A[1],x=A[8];
+    D.colors=['yellow','red'].map(c=>+SL.find(s=>s.id===`map.${c}_at_stopped`).input.value);
+    drawFrame(A,q[1],f);drawDials();
+    if(hover&&'cross' in hover){const p=D.intersections[hover.cross],s=Math.max(12,p[2]*scale);
+      ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;ctx.strokeRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+    else if(hover&&hover.n<D.lanes.length){const l=D.lanes[hover.n];ctx.strokeStyle='rgba(255,255,255,.6)';
+      if(under(hover)||!$('short').checked)stretch(l,0,1e9);else stretch(l,hover.s-25*FT,hover.s+25*FT)}
     $('stats').innerHTML=
       `<tr><td>Time</td><td>${fmt(A[0])}</td></tr>
        <tr><td>Vehicles on the road</td><td>${st[0]}</td></tr>

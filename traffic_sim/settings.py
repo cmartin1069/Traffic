@@ -12,13 +12,15 @@ DEFAULTS = {
         "random_seed": 0,
     },
     "roads": {
-        "_notes": "A grid of signalized intersections; traffic enters and leaves at the edges.",
+        "_notes": "A grid of signalized intersections; traffic enters and leaves at the edges. "
+                  "left_turn_lane = length of the left-turn lanes you can add on the live page.",
         "grid_rows": 3,
         "grid_cols": 3,
         "block_length_feet": 1000,
         "lanes_per_direction": 3,
         "speed_limit_mph": 37,
         "turn_speed_mph": 19,
+        "left_turn_lane_feet": 200,
     },
     "signals": {
         "_notes": "Fixed-time cycle: E-W through, E-W left, N-S through, N-S left, each followed by yellow.",
@@ -27,10 +29,17 @@ DEFAULTS = {
         "yellow_seconds": 3,
     },
     "traffic": {
-        "_notes": "Demand is per entry road. 3x3 grid has 12 entries, so 300 = 3,600 vehicles/hour total.",
+        "_notes": "Demand is per entry road. 3x3 grid has 12 entries, so 300 = 3,600 vehicles/hour total. "
+                  "right_lane_straight = share of vehicles going straight that use the right lane, holding up right turns (3 or more lanes).",
         "vehicles_per_hour_per_entry": 300,
         "truck_percent": 15,
+        "right_lane_straight_percent": 30,
         "driver_speed_variation_percent": 10,
+    },
+    "map": {
+        "_notes": "Color of an intersection's stopped-vehicle count: yellow or red from this many up, otherwise green.",
+        "yellow_at_stopped": 10,
+        "red_at_stopped": 25,
     },
     "cars": {
         "_notes": "Braking = normal comfortable braking; max_braking = emergency limit.",

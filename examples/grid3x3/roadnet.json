@@ -92,42 +92,7 @@
      "endRoad": "road_1_1_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -147,16 +112,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -167,11 +122,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -187,11 +137,6 @@
      "startRoad": "road_1_0_1",
      "endRoad": "road_1_1_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -210,42 +155,7 @@
      "endRoad": "road_1_1_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -265,16 +175,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -287,16 +187,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -305,11 +195,6 @@
      "startRoad": "road_1_2_3",
      "endRoad": "road_1_1_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -328,42 +213,7 @@
      "endRoad": "road_1_1_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -381,11 +231,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -402,42 +247,7 @@
      "endRoad": "road_1_1_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -456,16 +266,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -478,80 +278,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -581,42 +349,7 @@
      "endRoad": "road_1_2_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -636,16 +369,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -656,11 +379,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -676,11 +394,6 @@
      "startRoad": "road_1_1_1",
      "endRoad": "road_1_2_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -699,42 +412,7 @@
      "endRoad": "road_1_2_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -754,16 +432,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -776,16 +444,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -794,11 +452,6 @@
      "startRoad": "road_1_3_3",
      "endRoad": "road_1_2_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -817,42 +470,7 @@
      "endRoad": "road_1_2_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -870,11 +488,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -891,42 +504,7 @@
      "endRoad": "road_1_2_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -945,16 +523,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -967,80 +535,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -1070,42 +606,7 @@
      "endRoad": "road_1_3_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1125,16 +626,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1145,11 +636,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1165,11 +651,6 @@
      "startRoad": "road_1_2_1",
      "endRoad": "road_1_3_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -1188,42 +669,7 @@
      "endRoad": "road_1_3_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1243,16 +689,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1265,16 +701,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1283,11 +709,6 @@
      "startRoad": "road_1_4_3",
      "endRoad": "road_1_3_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -1306,42 +727,7 @@
      "endRoad": "road_1_3_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1359,11 +745,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1380,42 +761,7 @@
      "endRoad": "road_1_3_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1434,16 +780,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -1456,80 +792,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -1593,42 +897,7 @@
      "endRoad": "road_2_1_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1648,16 +917,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1668,11 +927,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1688,11 +942,6 @@
      "startRoad": "road_2_0_1",
      "endRoad": "road_2_1_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -1711,42 +960,7 @@
      "endRoad": "road_2_1_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1766,16 +980,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1788,16 +992,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -1806,11 +1000,6 @@
      "startRoad": "road_2_2_3",
      "endRoad": "road_2_1_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -1829,42 +1018,7 @@
      "endRoad": "road_2_1_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1882,11 +1036,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1903,42 +1052,7 @@
      "endRoad": "road_2_1_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -1957,16 +1071,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -1979,80 +1083,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -2082,42 +1154,7 @@
      "endRoad": "road_2_2_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2137,16 +1174,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2157,11 +1184,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2177,11 +1199,6 @@
      "startRoad": "road_2_1_1",
      "endRoad": "road_2_2_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -2200,42 +1217,7 @@
      "endRoad": "road_2_2_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2255,16 +1237,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2277,16 +1249,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2295,11 +1257,6 @@
      "startRoad": "road_2_3_3",
      "endRoad": "road_2_2_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -2318,42 +1275,7 @@
      "endRoad": "road_2_2_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2371,11 +1293,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2392,42 +1309,7 @@
      "endRoad": "road_2_2_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2446,16 +1328,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -2468,80 +1340,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -2571,42 +1411,7 @@
      "endRoad": "road_2_3_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2626,16 +1431,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2646,11 +1441,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2666,11 +1456,6 @@
      "startRoad": "road_2_2_1",
      "endRoad": "road_2_3_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -2689,42 +1474,7 @@
      "endRoad": "road_2_3_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2744,16 +1494,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2766,16 +1506,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -2784,11 +1514,6 @@
      "startRoad": "road_2_4_3",
      "endRoad": "road_2_3_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -2807,42 +1532,7 @@
      "endRoad": "road_2_3_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2860,11 +1550,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2881,42 +1566,7 @@
      "endRoad": "road_2_3_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -2935,16 +1585,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -2957,80 +1597,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -3094,42 +1702,7 @@
      "endRoad": "road_3_1_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3149,16 +1722,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3169,11 +1732,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3189,11 +1747,6 @@
      "startRoad": "road_3_0_1",
      "endRoad": "road_3_1_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -3212,42 +1765,7 @@
      "endRoad": "road_3_1_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3267,16 +1785,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3289,16 +1797,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3307,11 +1805,6 @@
      "startRoad": "road_3_2_3",
      "endRoad": "road_3_1_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -3330,42 +1823,7 @@
      "endRoad": "road_3_1_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3383,11 +1841,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3404,42 +1857,7 @@
      "endRoad": "road_3_1_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3458,16 +1876,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -3480,80 +1888,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -3583,42 +1959,7 @@
      "endRoad": "road_3_2_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3638,16 +1979,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3658,11 +1989,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3678,11 +2004,6 @@
      "startRoad": "road_3_1_1",
      "endRoad": "road_3_2_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -3701,42 +2022,7 @@
      "endRoad": "road_3_2_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3756,16 +2042,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3778,16 +2054,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -3796,11 +2062,6 @@
      "startRoad": "road_3_3_3",
      "endRoad": "road_3_2_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -3819,42 +2080,7 @@
      "endRoad": "road_3_2_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3872,11 +2098,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3893,42 +2114,7 @@
      "endRoad": "road_3_2_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -3947,16 +2133,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -3969,80 +2145,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },
@@ -4072,42 +2216,7 @@
      "endRoad": "road_3_3_0",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4127,16 +2236,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -4147,11 +2246,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4167,11 +2261,6 @@
      "startRoad": "road_3_2_1",
      "endRoad": "road_3_3_0",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -4190,42 +2279,7 @@
      "endRoad": "road_3_3_1",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4245,16 +2299,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -4267,16 +2311,6 @@
        "startLaneIndex": 0,
        "endLaneIndex": 0,
        "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
       }
      ]
     },
@@ -4285,11 +2319,6 @@
      "startRoad": "road_3_4_3",
      "endRoad": "road_3_3_2",
      "laneLinks": [
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
       {
        "startLaneIndex": 2,
        "endLaneIndex": 1,
@@ -4308,42 +2337,7 @@
      "endRoad": "road_3_3_3",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4361,11 +2355,6 @@
      "laneLinks": [
       {
        "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4382,42 +2371,7 @@
      "endRoad": "road_3_3_2",
      "laneLinks": [
       {
-       "startLaneIndex": 0,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
        "startLaneIndex": 1,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 1,
-       "endLaneIndex": 2,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
-       "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 2,
        "endLaneIndex": 1,
        "points": []
       },
@@ -4436,16 +2390,6 @@
       {
        "startLaneIndex": 0,
        "endLaneIndex": 0,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 1,
-       "points": []
-      },
-      {
-       "startLaneIndex": 0,
-       "endLaneIndex": 2,
        "points": []
       }
      ]
@@ -4458,80 +2402,48 @@
       "availableRoadLinks": [
        0,
        2,
-       3,
-       7,
        9,
        10
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
        1,
-       2,
-       3,
-       7,
-       9,
        11
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 30,
       "availableRoadLinks": [
-       2,
        3,
        4,
        7,
-       8,
-       9
+       8
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      },
      {
       "time": 15,
       "availableRoadLinks": [
-       2,
-       3,
        5,
-       6,
-       7,
-       9
+       6
       ]
      },
      {
       "time": 3,
-      "availableRoadLinks": [
-       2,
-       3,
-       7,
-       9
-      ]
+      "availableRoadLinks": []
      }
     ]
    },

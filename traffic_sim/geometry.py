@@ -43,6 +43,23 @@ def trim(pts, start, end):
     return [p.at(a)[:2]] + mid + [p.at(b)[:2]]
 
 
+def widened(pts, d, start, end, taper, extra):
+    """Like offset(pts, d), but `extra` metres further out for the first `start` and last `end` metres."""
+    p = Polyline(pts)
+    n = p.length
+
+    def out(s):
+        near = [(start + taper - s) / taper if start else 0, (s - (n - end - taper)) / taper if end else 0]
+        return d + extra * max(0.0, min(1.0, max(near)))
+
+    stops = {0.0, n} | ({start, start + taper} if start else set()) | ({n - end, n - end - taper} if end else set())
+    res = []
+    for s in sorted(min(max(s, 0.0), n) for s in stops):
+        x, y, h = p.at(s)
+        res.append((x + math.sin(h) * out(s), y - math.cos(h) * out(s)))
+    return list(dict.fromkeys(res))
+
+
 def bezier(p0, h0, p1, h1, n=12):
     """Cubic curve leaving p0 at heading h0 and arriving at p1 at heading h1."""
     k = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 3

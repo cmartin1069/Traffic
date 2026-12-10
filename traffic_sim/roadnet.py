@@ -1,7 +1,20 @@
 """Road network model, loaded from CityFlow-format roadnet JSON."""
-from .geometry import Polyline, bezier, offset, trim
+from .geometry import Polyline, bezier, offset, trim, widened
 
+TAPER = 20.0  # m; how gradually a road widens for a left-turn lane
 TURN_SPEED = 8.33  # m/s (~19 mph) cap on turning movements
+
+
+def turn_lanes(n):
+    """Which of n lanes (0 = leftmost) each movement may use at an intersection."""
+    if n == 1:
+        return {"turn_left": [0], "go_straight": [0], "turn_right": [0]}
+    return {"turn_left": [0], "go_straight": list(range(1, n)), "turn_right": [n - 1]}
+
+
+def into_lanes(n):
+    """Which of n lanes each movement may turn into. Left and right turns never share one if n > 1."""
+    return {"turn_left": [0], "go_straight": list(range(n)), "turn_right": list(range(1, n)) or [0]}
 
 
 class Drivable:
@@ -20,10 +33,26 @@ class Lane(Drivable):
         self.road, self.index, self.width = road, index, width
         self.links = []  # outgoing LaneLinks
         self.in_links = []  # incoming LaneLinks (merge points)
-        self.closed = False
+        self.pocket = 0.0  # length of an added left-turn lane, which only exists for the last part of the block
+        self.blocks = []  # closed stretches: (start, end) metres along the lane
+        self.moves = None  # movements allowed at the end, if changed by a closure
 
-    def leads_to(self, road):
-        return any(ll.end.road is road and ll.usable for ll in self.links)
+    @property
+    def place(self):
+        """Place from the left, not counting an added left-turn lane (which is -1)."""
+        return self.index - bool(self.road.lanes[0].pocket)
+
+    def own_blocks(self):
+        return [(0.0, self.length - self.pocket)] if self.pocket else []
+
+    def allows(self, link):
+        return not link.extra if self.moves is None else link.road_link.type in self.moves
+
+    def refresh(self):
+        """Work out where this lane leads. Call after its links, moves or blocks change."""
+        ok = [ll for ll in self.links if self.allows(ll)]
+        self.exits = {ll.end.road for ll in ok}
+        self.left_only = {ll.road_link.type for ll in ok} == {"turn_left"}
 
 
 class LaneLink(Drivable):
@@ -37,11 +66,7 @@ class LaneLink(Drivable):
         speed = start.max_speed if road_link.type == "go_straight" else min(start.max_speed, turn_speed)
         super().__init__(f"{start.id}->{end.id}", pts, speed)
         self.road_link, self.start, self.end = road_link, start, end
-        self.covers = ()  # closed lanes this link stands in for (see Engine.close_lanes)
-
-    @property
-    def usable(self):
-        return all(lane.closed for lane in self.covers)
+        self.extra = False  # only for use while another lane is closed (see Engine.set_barriers)
 
 
 class RoadLink:
@@ -49,12 +74,14 @@ class RoadLink:
         self.index, self.type = index, type
         self.start_road, self.end_road, self.intersection = start_road, end_road, intersection
         self.lane_links = []
+        self.oncoming = []  # for a left turn: the movements coming the other way that it crosses
 
 
 class Road:
     def __init__(self, id, start, end, points):
         self.id, self.start, self.end, self.points = id, start, end, points
-        self.lanes = []
+        self.lanes, self.length = [], 0.0
+        self.open = self.lanes  # lanes open at the far end (see Engine.set_barriers)
 
 
 class Intersection:
@@ -91,14 +118,25 @@ class RoadNet:
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
             acc = 0.0
+            wide = d.get("widen")  # [metres at the start, metres at the end] widened for left-turn lanes
             for i, ld in enumerate(d["lanes"]):
                 w = ld.get("width", 4.0)
-                lane_pts = trim(offset(pts, acc + w / 2), s.width, e.width)
-                acc += w
-                road.lanes.append(Lane(road, i, lane_pts, w, ld.get("maxSpeed", 16.67)))
+                if ld.get("pocket"):  # an added left-turn lane runs down the middle of the widened road
+                    lane_pts = trim(pts, s.width, e.width)
+                else:
+                    lane_pts = trim(offset(pts, acc + w / 2), s.width, e.width)
+                    road.length = road.length or Polyline(lane_pts).length
+                    if wide:
+                        lane_pts = widened(trim(pts, s.width, e.width), acc + w / 2, *wide, TAPER, w / 2)
+                    acc += w
+                lane = Lane(road, i, lane_pts, w, ld.get("maxSpeed", 16.67))
+                lane.pocket = ld.get("pocket", 0.0)
+                lane.blocks = lane.own_blocks()
+                road.lanes.append(lane)
             self.roads[road.id] = road
 
-        self.lanes = [l for r in self.roads.values() for l in r.lanes]
+        # added left-turn lanes go last, so adding one doesn't renumber the others
+        self.lanes = sorted((l for r in self.roads.values() for l in r.lanes), key=lambda l: l.pocket > 0)
         self.links = []
         self.next_roads = {rid: {} for rid in self.roads}  # road id -> {next road id: RoadLink}
         for d in data["intersections"]:
@@ -113,3 +151,9 @@ class RoadNet:
                     self.links.append(ll)
                 inter.road_links.append(rl)
                 self.next_roads[rl.start_road.id][rl.end_road.id] = rl
+            for rl in inter.road_links:
+                if rl.type == "turn_left":  # whoever turns right into the same road comes from straight across
+                    other = [o.start_road for o in inter.road_links if o.type == "turn_right" and o.end_road is rl.end_road]
+                    rl.oncoming = [o for o in inter.road_links if o.start_road in other and o.type != "turn_left"]
+        for lane in self.lanes:
+            lane.refresh()
