@@ -225,6 +225,27 @@ class LaneRuleTest(unittest.TestCase):
             self.assertLessEqual(self.turns(e, 600), {(0, L), (1, S_), (2, S_), (2, R)})
 
 
+    def test_no_lane_changes_within_100_feet_of_an_intersection(self):
+        e = engine(**{DEMAND: 450})
+        e.widen([4])  # left-turn lanes too
+        moves, move_over = [], e._move_over
+
+        def watch(v, lane):
+            near = min(v.pos, v.d.length - v.pos)
+            if move_over(v, lane):
+                moves.append(near)
+                return True
+        e._move_over = watch
+        stopped = 0
+        for _ in range(1200):
+            e.next_step()
+            for v in e.vehicles.values():  # and nobody waits there to change lanes
+                stopped += e._wrong_lane(v) and v.d.length - v.pos < 90 * S.FT and v.speed < 0.5
+        self.assertGreater(len(moves), 500)
+        self.assertGreaterEqual(min(moves), 100 * S.FT - 0.1)
+        self.assertEqual(stopped, 0)
+
+
 class LightTest(unittest.TestCase):
     def test_only_the_left_lane_has_its_own_light(self):
         for n in (2, 3, 4):
@@ -278,6 +299,93 @@ class LightTest(unittest.TestCase):
         parked = {**CAR, "maxSpeed": 0, "usualPosAcc": 1e-6, "maxPosAcc": 1e-6}
         self.assertIsNone(self.cross(LEFT, [(["road_1_1_1"], 0, 0, 1, parked)], phase=0)[0])  # no space past the light
         self.assertIsNone(self.cross(LEFT, phase=4)[0])  # not through the cross street's green light
+
+    def test_left_turn_on_red_waits_for_oncoming_right_turns_too(self):
+        LEFT, RIGHT = ["road_0_1_0", "road_1_1_1"], ["road_2_1_2", "road_1_1_1"]
+        when = self.cross(LEFT, phase=0)[0]
+        busy, _, crossing = self.cross(LEFT, [(RIGHT, 0, 60, 3)], phase=0)
+        self.assertGreater(busy, when + 20)
+        self.assertEqual(crossing, [])
+
+    def test_nobody_turns_left_against_oncoming_traffic_or_a_green_cross_street(self):
+        for lanes, demand in ((1, 200), (3, 450)):
+            e = engine(**{"roads.lanes_per_direction": lanes, DEMAND: demand})
+            turns, late = set(), set()
+            for _ in range(1200):
+                e.next_step()
+                e._build_occ()
+                for rl in (ll for i in e._controlled() for ll in i.road_links if ll.type == "turn_left"):
+                    inter = rl.intersection
+                    ours = {rl.start_road, *(o.start_road for o in rl.oncoming)}
+                    for v in (v for ll in rl.lane_links for v in e._occ.get(ll, ())):
+                        if v not in turns:
+                            turns.add(v)
+                            self.assertFalse(any(inter.is_green(o) for o in inter.road_links if o.start_road not in ours))
+                        if any(inter.is_green(o) for o in inter.road_links if o.start_road not in ours):
+                            late.add(v)
+                        if e._across(rl):
+                            self.assertFalse([u for o in rl.oncoming for ll in o.lane_links for u in e._occ.get(ll, ())])
+            self.assertGreater(len(turns), 200)
+            self.assertLess(len(late), len(turns) / 50)  # still finishing the turn
+
+    def test_a_line_starts_up_promptly_on_green(self):
+        truck = S.vehicle_params(S.DEFAULTS["trucks"], "truck")
+        for kind, wait, last in ((CAR, 1, 8), (truck, 2, 12)):
+            flow = {"vehicle": kind, "route": ["road_0_1_0", "road_1_1_0"], "interval": 5, "startTime": 0, "endTime": 30}
+            e = Engine(roadnet=grid(1, 1, lanes=1), flows=[flow], rl_traffic_light=True, record=False, reactions=False)
+            e.set_tl_phase("intersection_1_1", 2)
+            run(e, 90)
+            line = sorted(e.vehicles.values(), key=lambda v: -v.pos)
+            e.set_tl_phase("intersection_1_1", 0)
+            moving = {}
+            for t in range(30):
+                e.next_step()
+                for v in line:
+                    if v.speed > 0.5:
+                        moving.setdefault(v, t)
+            starts = [moving[v] for v in line]
+            self.assertEqual(len(starts), 7)
+            self.assertLessEqual(max(b - a for a, b in zip(starts, starts[1:])), wait)  # seconds after the one ahead
+            self.assertLess(starts[-1], last)
+
+    def test_drivers_take_a_moment_to_react_to_a_green_light(self):
+        delays = {}
+        for name, kind in (("car", CAR), ("truck", S.vehicle_params(S.DEFAULTS["trucks"], "truck"))):
+            flow = {"vehicle": kind, "route": ["road_0_1_0", "road_1_1_0"], "interval": 1, "startTime": 0, "endTime": 0}
+            waits = []
+            for seed in range(120):
+                e = Engine(roadnet=grid(1, 1, lanes=1), flows=[flow], rl_traffic_light=True, record=False, seed=seed)
+                e.set_tl_phase("intersection_1_1", 2)
+                run(e, 60)
+                v = next(iter(e.vehicles.values()))
+                was, at = v.pos, e.time
+                e.set_tl_phase("intersection_1_1", 0)
+                while v.speed < 1:
+                    e.next_step()
+                # how long it stood there: the time taken, less the time to get up to this speed
+                waits.append(e.time - at - v.speed / v.p["usualPosAcc"])
+            delays[name] = sorted(waits)
+        for name, typical, slowest in (("car", 1.0, 6), ("truck", 1.5, 7)):
+            d = delays[name]
+            self.assertAlmostEqual(d[len(d) // 2], typical, delta=0.4)
+            self.assertGreater(d[0], 0.1)
+            self.assertLess(d[-1], slowest)
+            self.assertLess(sum(x > 3 for x in d), len(d) * 0.2)  # distracted
+            self.assertGreater(sum(x > 3 for x in d), 0)
+        self.assertGreater(sum(delays["truck"]), sum(delays["car"]) * 1.15)
+
+    def test_slow_to_brake_for_yellow_but_never_runs_red(self):
+        e = engine(**{TRUCKS: 40})
+        yellow, seen = 0, set()
+        for _ in range(1200):
+            e.next_step()
+            for v in e.vehicles.values():
+                if v.d.is_link and v.d.road_link.type == "go_straight" and (v, v.ri) not in seen:
+                    seen.add((v, v.ri))
+                    inter = v.d.road_link.intersection
+                    self.assertTrue(inter.is_green(v.d.road_link) or not inter.phases[inter.phase][1])
+                    yellow += not inter.is_green(v.d.road_link)
+        self.assertGreater(yellow, 20)
 
     def test_one_lane_shares_one_light(self):
         e = engine(**{"roads.lanes_per_direction": 1})

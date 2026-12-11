@@ -102,7 +102,7 @@ def main():
             os.makedirs(a.save_scenario, exist_ok=True)
             for name, obj in (("roadnet.json", net), ("flow.json", flows), ("config.json", {
                     "interval": sim["time_step_seconds"], "seed": sim["random_seed"], "dir": "",
-                    "roadnetFile": "roadnet.json", "flowFile": "flow.json", "rlTrafficLight": False, "rightOnRed": True, "reroute": True,
+                    "roadnetFile": "roadnet.json", "flowFile": "flow.json", "rlTrafficLight": False, "rightOnRed": True, "reroute": True, "reactionTimes": True,
                     "rightLaneStraight": cfg["traffic"]["right_lane_straight_percent"] / 100,
                     "laneChange": False, "saveReplay": False,
                     "turnSpeed": cfg["roads"]["turn_speed_mph"] * S.MPH})):

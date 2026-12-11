@@ -16,17 +16,23 @@ CAR = dict(length=4.5, width=1.9, maxPosAcc=3.0, maxNegAcc=6.0, usualPosAcc=2.0,
            usualNegAcc=3.0, minGap=2.5, maxSpeed=20.0, headwayTime=1.5)
 TRUCK = dict(length=12.0, width=2.5, maxPosAcc=1.2, maxNegAcc=4.0, usualPosAcc=0.8,
              usualNegAcc=2.0, minGap=3.5, maxSpeed=15.0, headwayTime=2.2)
+REACTION = {"car": 1.0, "truck": 1.5}  # s; typical reaction time. Each driver's is half to one and a half times this
+DISTRACTED = 0.1  # share of starts where the driver isn't paying attention...
+DISTRACTION = 1.0, 4.0  # s; ...and how much longer that takes
 STOPPED = 0.1  # m/s; below this a vehicle counts as waiting (CityFlow convention)
 LOOKAHEAD = 250.0
 RECENT = 300.0  # s; live averages cover the last 5 minutes so they react to changes
 # lane changing, metres
 POCKET = 50 * 0.3048  # a left-turn lane is left-only for this far before the intersection
+LANE_BY = 100 * 0.3048  # no changing lanes this close to an intersection, except to get round a barrier
 OBSTRUCTION = 50 * 0.3048
 RUN_IN = 150 * 0.3048  # a block-long closure starts this far in, so vehicles merge at the barrier
 NEAREST = 30.0  # an obstruction can't be closer than this to the start of the block
 WEAVE = 25.0  # room a vehicle needs to swing between barriers in neighbouring lanes
 MERGE_AHEAD = 1000.0  # start looking for a gap this far before a turn (so: straight after the last intersection)...
 MERGE_AT = 60.0  # ...and this far before a barrier
+MERGE_HELP = 200.0  # m; this close to where a driver must be in its lane, it and those beside it adjust speed to fit it in
+EASE = 0.5  # how hard it brakes to do so, as a share of normal braking
 CLEAR = 6.0  # s; a turn that must yield needs the other traffic at least this far off
 WORTH_IT = 5.0  # m; a line must be this much shorter for a driver to move over to it
 WORTH_REROUTING = 20.0  # s; a driver goes another way if it looks this much quicker
@@ -50,6 +56,7 @@ class Vehicle:
         self.speed_cap = None
         self.changed, self.stuck, self.rude, self.waited, self.gave = -9.0, 0.0, 0.0, 0.0, None  # lane changing
         self.side = {}  # place in route -> whether v should go straight from the right lane there
+        self.react, self.ready = None, None  # driver's reaction time; when it'll have reacted to being able to start
         self.stopped_for = None  # link v has stopped at a red light for
         self.queued = None  # lane v has had to stop on: it's in that lane's line until it leaves the lane
 
@@ -57,7 +64,7 @@ class Vehicle:
 class Engine:
     def __init__(self, config_file=None, *, roadnet=None, flows=None, interval=1.0, seed=0,
                  rl_traffic_light=False, turn_speed=8.33, record=True, right_on_red=True,
-                 right_straight=None, reroute=True):
+                 right_straight=None, reroute=True, reactions=True):
         if config_file:
             with open(config_file) as f:
                 cfg = json.load(f)
@@ -75,6 +82,7 @@ class Engine:
             right_on_red = cfg.get("rightOnRed", False)  # not in CityFlow, so off for its files
             right_straight = cfg.get("rightLaneStraight")  # nor are these
             reroute = cfg.get("reroute", False)
+            reactions = cfg.get("reactionTimes", False)
         self.net = RoadNet(roadnet, turn_speed)
         self.flow_data = flows or []
         self.interval, self.seed = float(interval), seed
@@ -82,6 +90,7 @@ class Engine:
         self.right_on_red = right_on_red  # and left on a red arrow
         self.right_straight = right_straight  # share of straight-ahead traffic using the right lane; None = whatever happens
         self.reroute = reroute  # may drivers go another way when the line for their turn is long?
+        self.reactions = reactions  # do drivers take a moment to react to lights?
         self.record = record
         self.reset()
 
@@ -89,6 +98,7 @@ class Engine:
     def reset(self, seed=False):
         self.time = 0.0
         self.rng = random.Random(self.seed)
+        self.moods = random.Random(f"drivers {self.seed}")  # not the same numbers the routes use
         self.vehicles = {}
         self.pending = defaultdict(deque)  # first road id -> queued vehicles
         self.finished = Counter()
@@ -100,8 +110,8 @@ class Engine:
         self.red_turns = Counter()  # the same, counted up by lane
         self.stopped = deque()  # for each step of the last minute: intersection -> vehicles stopped there
         self._num, self._clearing = 0, {}
-        self._hops, self._ways = {}, {}  # how long it takes to get places now
-        self._occ, self._giving = {}, {}
+        self._hops, self._ways, self._queues = {}, {}, {}  # how long it takes to get places now
+        self._occ, self._giving, self._easing = {}, {}, {}
         self.right_lane = defaultdict(lambda: [0, 0])  # road id -> vehicles going straight [from the right lane, from any lane]
         for inter in self.net.intersections.values():
             inter.phase, inter.elapsed = 0, 0.0
@@ -227,8 +237,11 @@ class Engine:
             lanes = [l for l in lanes if l is not road.open[-1]]  # most go straight from a center lane
         cycle, best = sum(t for t, _ in inter.phases), math.inf
         for lane in lanes:
-            ahead = [u for u in self._occ.get(lane, ()) if u.pos > pos][::-1]
-            greens = self._greens_needed(lane, ahead, self._red_turns(lane)) if ahead else 0.0
+            ahead = sum(u.pos > pos for u in self._occ.get(lane, ()))
+            if lane not in self._queues:
+                self._queues[lane] = self._greens_each(lane, self._occ.get(lane, [])[::-1], self._red_turns(lane))
+            each = self._queues[lane]
+            greens = None if each is None else each[min(ahead, len(each)) - 1] if ahead and each else 0.0
             rl = self.net.next_roads[road.id][nr.id]
             green = sum(t for t, ok in inter.phases if rl.index in ok)
             if greens is not None and green:
@@ -370,7 +383,7 @@ class Engine:
             good = [l for l in lanes if clear(l) > left + WEAVE and (not l.pocket or self._suits(l, v, v.ri))]
         elif not self._suits(lane, v, v.ri):
             to_end = lane.length - v.pos
-            left = to_end - POCKET if lane.left_only and to_end >= POCKET else to_end
+            left = max(0.0, to_end - self._lane_by(lane))
             good = [l for l in lanes if v.route[v.ri + 1] in l.exits and clear(l) > to_end]
             good = [l for l in good if self._suits(l, v, v.ri)] or good
             if not good and self._turn_pocket(v) and lane.index > 1:
@@ -403,14 +416,17 @@ class Engine:
     def _change_lanes(self):
         """Move vehicles that need another lane, one at a time, front of the queue first."""
         self._giving = {}  # vehicles letting another in: vehicle -> (gap, speed) to follow
+        self._easing = {}  # vehicles trying to get in behind another: the same
         for lane, lst in list(self._occ.items()):
             if lane.is_link:
                 continue
             for v in reversed(list(lst)):
-                wrong = not v.plan and v.ri + 1 < len(v.route)  # in the wrong lane for its turn
+                if self._wrong_lane(v) and lane.length - v.pos <= self._lane_by(lane):
+                    self._miss(v)  # too late to change lanes
+                wrong = self._wrong_lane(v)
                 if not (wrong or lane.blocks):
                     v.stuck = 0.0
-                    if lane.length - v.pos > POCKET and self.time - v.changed >= 3:
+                    if self.time - v.changed >= 3:
                         want = self._lane_wanted(v)  # could use a better lane, but won't wait for it
                         want = want[0] if want else self._shorter_line(v)
                         if want:
@@ -423,12 +439,13 @@ class Engine:
                     continue
                 i = lst.index(v)
                 first = i + 1 == len(lst) or (want and lst[i + 1].pos - lst[i + 1].length > v.pos + want[1])
-                if want and first and want[1] < 15 and v.speed < 5:
+                if want and (want[1] < MERGE_HELP if wrong else first and want[1] < 15 and v.speed < 5):
                     v.waited += self.interval
                     self._ask_in(v, want[0])
-                end = v.d.length - (POCKET if v.d.left_only and v.d.length - v.pos >= POCKET else 0)
+                    if wrong:
+                        self._fall_in(v, want[0])
                 holding_up = i + 1 == len(lst) or lst[i + 1].pos - lst[i + 1].length - v.pos > 12  # open road ahead
-                if wrong and v.speed < 0.3 and (end - v.pos < 8 or holding_up):
+                if wrong and v.speed < 0.3 and holding_up:
                     v.stuck += self.interval
                     inter = lane.road.end
                     if inter.phases and any(inter.is_green(ll.road_link) or ll.road_link.type == "turn_left" and
@@ -447,7 +464,10 @@ class Engine:
                         break
 
     def _move_over(self, v, lane):
-        """Move v sideways into lane if there's a safe gap."""
+        """Move v sideways into lane if there's a safe gap and it's far enough from an intersection."""
+        if (v.d.length - v.pos <= self._lane_by(v.d) or v.pos < min(LANE_BY, v.d.length / 4)) and not any(
+                b > v.pos and a - v.pos <= MERGE_AT for a, b in v.d.blocks):
+            return False
         pos = v.pos * lane.length / v.d.length
         rear = pos - v.length
         if rear < 0.5 or any(a < pos + 1 and b > rear for a, b in lane.blocks):
@@ -470,6 +490,13 @@ class Engine:
         v.plan = self._plan(v)
         return True
 
+    def _fall_in(self, v, lane):
+        """Have v ease off to slip in behind the vehicle it's beside in lane, if that one's moving."""
+        for u in self._occ.get(lane, ()):
+            if u.pos > v.pos and u.speed > 2 and (u.pos - u.length > v.pos or u.speed > v.speed - 2):
+                self._easing[v] = (u.pos - u.length - v.pos, u.speed)
+                return
+
     def _ask_in(self, v, lane):
         """Get a vehicle behind v in lane to hold back and let v in (each does so once per block, unless v is stuck)."""
         rear = v.pos - v.length
@@ -484,18 +511,24 @@ class Engine:
                 self._giving[u] = (gap, v.speed)
                 return
 
+    def _wrong_lane(self, v):
+        """Is v in a lane that doesn't allow its next turn?"""
+        return not v.d.is_link and not v.plan and v.ri + 1 < len(v.route)
+
+    def _lane_by(self, lane):
+        """How far before the intersection lane changes end, so a driver must be in the lane for its turn."""
+        return min(LANE_BY, lane.length / 2, (lane.road.lanes[0].pocket or math.inf) / 2)
+
     def _stop_gap(self, v):
-        """Distance to the next barrier, or to where v must have changed lanes by; None if clear."""
+        """Distance to the next barrier, or to the end of a lane that doesn't allow v's turn; None if clear."""
         brake = v.speed ** 2 / (2 * v.p["maxNegAcc"])
         gaps, dist = [], -v.pos
         for d in [v.d, *v.plan]:
             if not d.is_link:
                 gaps += [dist + a for a, _ in d.blocks if dist + a >= 0 and brake <= dist + a + 0.5]
             dist += d.length
-        if not v.d.is_link and not v.plan and v.ri + 1 < len(v.route):
-            end = v.d.length - v.pos
-            mark = end - POCKET
-            gaps.append(mark if v.d.left_only and mark >= 0 and brake <= mark + 0.5 else end)
+        if self._wrong_lane(v):
+            gaps.append(v.d.length - v.pos)
         return min(gaps, default=None)
 
     # ------------------------------------------------------------ dynamics
@@ -511,6 +544,8 @@ class Engine:
         for q in self.pending.values():
             while q:
                 v = q[0]
+                if not any(self._space(l, v) for l in v.route[0].lanes if not l.pocket):
+                    break
                 self._reconsider(v, 0, -1.0)
                 lane = self._first_lane(v)
                 occ = self._occ.setdefault(lane, [])
@@ -572,15 +607,81 @@ class Engine:
         rl = link.road_link
         inter = rl.intersection
         if rl.type != "turn_left" or not inter.phases:
-            return inter.is_green(rl) or self._right_on_red(v, link, dist)
+            if not inter.is_green(rl) and not self._slow_to_see_yellow(v, rl, dist):
+                return self._right_on_red(v, link, dist)
+            return not any(self._occ.get(ll) for left in rl.crossed_by for ll in left.lane_links)  # let it finish its turn
         across = self._across(rl)
         # where a closure leaves one lane for every direction, left turns needn't stop first on the main green
         shared = link.start.moves and len(link.start.moves) > 1
         if not (inter.is_green(rl) or across and (shared or self.right_on_red and self._stopped(v, link, dist))):
             return False
+        if not self._time_to_turn(v, link, dist):
+            return False
         clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop, which takes trucks longer
         return not across or not any(
-            self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links if o.type == "go_straight" or ll.end is link.end)
+            self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+
+    def _reaction(self, v):
+        """v's driver's usual reaction time."""
+        if v.react is None:
+            v.react = REACTION[v.type] * self.moods.uniform(0.5, 1.5)
+        return v.react
+
+    def _slow_to_see_yellow(self, v, rl, dist):
+        """Has the light just turned yellow, and v's driver, who can beat the red, not reacted yet?"""
+        inter = rl.intersection
+        return (self.reactions and not self.rl and v.speed > 1.0 and rl.index in inter.phases[inter.phase - 1][1]
+                and inter.elapsed < min(1.0, self._reaction(v))
+                and dist < v.speed * (inter.phases[inter.phase][0] - inter.elapsed - self.interval))
+
+    def _start_up(self, v, acc, now, delay):
+        """acc, held back if v is stopped and its driver hasn't reacted to being able to go yet."""
+        if not self.reactions or v.speed >= STOPPED or acc < 0.4 * v.p["usualPosAcc"]:  # less than that is just inching forward
+            v.ready = None
+            return acc
+        if v.ready is None:
+            v.ready = now + delay()
+        return acc * max(0.0, min(1.0, (now + self.interval - v.ready) / self.interval))
+
+    def _start_delay(self, v, first):
+        secs = self._reaction(v)
+        if self.moods.random() < DISTRACTED:
+            secs += self.moods.uniform(*DISTRACTION)
+        return secs if first else max(0.0, secs - self.interval)  # seeing the one ahead move takes a step already
+
+    def _time_to_turn(self, v, link, dist):
+        """Can v finish turning left before the cross street's light turns green?"""
+        rl, inter = link.road_link, link.road_link.intersection
+        if self._turn_secs(v.p, v.speed, dist, link) <= self._until_cross(rl, inter.phase, inter.elapsed):
+            return True
+        # one too slow to ever make it goes while its own light is green, or it would never go
+        rest = self._turn_secs(v.p, 0.0, v.p["minGap"], link) + (self._reaction(v) + self.interval if self.reactions else 0.0)
+        return inter.is_green(rl) and rest > self._until_cross(rl, inter.phase)
+
+    def _turn_secs(self, p, speed, dist, link):
+        """How long it takes to get dist metres to the stop line and then along link."""
+        top, acc, far = min(link.max_speed, p["maxSpeed"]), p["usualPosAcc"], dist + link.length
+        if speed >= top:
+            return 2 * dist / (speed + top) + link.length / top
+        run = (top ** 2 - speed ** 2) / (2 * acc)  # m; to get up to speed
+        if far < run:
+            return (math.sqrt(speed ** 2 + 2 * acc * far) - speed) / acc
+        return (top - speed) / acc + (far - run) / top
+
+    def _until_cross(self, left, phase, elapsed=0.0):
+        """Seconds until the street a left turn crosses has a green light. No limit if it goes at the same time, or lights are run by hand."""
+        inter = left.intersection
+        ours = {left.start_road, *(o.start_road for o in left.oncoming)}
+        cross = {o.index for o in inter.road_links if o.start_road not in ours and o.type != "turn_right"}
+        if self.rl or inter.phases[phase][1] & cross:
+            return math.inf
+        secs = -elapsed
+        for k in range(len(inter.phases)):
+            t, links = inter.phases[(phase + k) % len(inter.phases)]
+            if links & cross:
+                return secs
+            secs += t
+        return math.inf
 
     def _across(self, left):
         """Is the main light green, for a left turn to slip through a gap in the oncoming traffic?"""
@@ -594,7 +695,8 @@ class Engine:
             return False
         for u in reversed(self._occ.get(link.start, ())):
             reach = min(u.speed * within + u.p["usualPosAcc"] * within ** 2 / 2, link.start.max_speed * within)
-            if u.plan and u.plan[0] is link and link.start.length - u.pos < reach and self._room(link.end, u):
+            if (not u.plan or u.plan[0] is link) and link.start.length - u.pos < reach and (
+                    u.speed > 3.0 or self._room(link.end, u)):
                 return True
             if u.speed < 1.0:  # standing there, so it's holding up everyone behind it
                 return False
@@ -649,11 +751,20 @@ class Engine:
             if last.pos - last.length > v.pos:
                 ahead.append((last.pos - last.length - v.pos, last.speed))
         acc = min([self._follow(v, g, ls, v0) for g, ls in ahead], default=p["usualPosAcc"] * (1 - (s / max(v0, 0.1)) ** 4))
-        return max(-p["maxNegAcc"], min(p["maxPosAcc"], acc)), gap
+        if v in self._easing:  # gently
+            acc = min(acc, max(-p["usualNegAcc"] * EASE, self._follow(v, *self._easing[v], v0)))
+        acc = max(-p["maxNegAcc"], min(p["maxPosAcc"], acc))
+        first = i + 1 == len(lst)
+        # someone watching for a gap, to turn on red, is ready to go
+        if not v.d.is_link and not (first and v.plan and not v.plan[0].road_link.intersection.is_green(v.plan[0].road_link)):
+            acc = self._start_up(v, acc, self.time, lambda: self._start_delay(v, first))
+        return acc, gap
 
     def _follow(self, v, gap, lead_speed, v0=None):
         """Acceleration behind something `gap` metres ahead (Intelligent Driver Model)."""
         p, s = v.p, v.speed
+        if lead_speed > s:  # it's pulling away: don't wait for the gap to open up, move off with it
+            gap += (lead_speed - s) * p["headwayTime"]
         if v0 is None:
             v0 = min(p["maxSpeed"], v.d.max_speed)
         a, b = p["usualPosAcc"], p["usualNegAcc"]
@@ -675,10 +786,10 @@ class Engine:
                 inter.tick(dt)
         self._build_occ()
         if round(self.time / dt) % 10 == 0:
-            self._hops, self._ways = {}, {}
+            self._hops, self._ways, self._queues = {}, {}, {}
         for v in self.vehicles.values():  # every so often, those in a long line think again
             if (round(self.time / dt) + v.num) % 10 == 0 and not v.d.is_link and v.ri + 1 < len(v.route):
-                if v.d.length - v.pos > POCKET and self._suits(v.d, v, v.ri) and v.d.road.end.phases:
+                if v.d.length - v.pos > 2 * LANE_BY and self._suits(v.d, v, v.ri) and v.d.road.end.phases:
                     if self._line(v.d, v.pos) > 40:
                         self._reconsider(v, v.ri, v.pos)
         self._change_lanes()
@@ -784,27 +895,32 @@ class Engine:
 
         Assumes the way ahead is clear, and that on_red vehicles turn on red each cycle, as they have lately.
         None if this lane's light never turns green."""
+        each = self._greens_each(lane, queue, on_red)
+        return each and max(round(each[-1], 1), 1.1 if each[-1] > 1 else 0.1)
+
+    def _greens_each(self, lane, queue, on_red):
+        """The same, for each vehicle in the queue."""
         links = [v.plan[0] if v.plan else next(ll for ll in lane.links if lane.allows(ll)) for v in queue]
         inter = lane.road.end
-        green = min(sum(t for t, ok in inter.phases if ll.road_link.index in ok) for ll in links)
+        green = min((sum(t for t, ok in inter.phases if ll.road_link.index in ok) for ll in links), default=1)
         if not green:
             return None
-        queue = [(lane.max_speed, ll.max_speed, *(v.p[k] for k in (
+        until = {ll: self._until_cross(ll.road_link, next(k for k, (_, ok) in enumerate(inter.phases) if ll.road_link.index in ok))
+                 if ll.road_link.type == "turn_left" else math.inf for ll in set(links)}
+        queue = [(lane.max_speed, ll, until[ll], v.type, *(v.p[k] for k in (
             "length", "minGap", "maxSpeed", "usualPosAcc", "usualNegAcc", "maxPosAcc", "maxNegAcc", "headwayTime")))
             for v, ll in zip(queue, links)]
         key = green, on_red, *queue
         if key not in self._clearing:
             if len(self._clearing) > 5000:
                 self._clearing.clear()
-            n = 0.0
+            n, each = 0, []
             while queue:
                 times = self._cross_times(queue, green)
-                if len(times) == len(queue):
-                    n += min(1.0, times[-1] / green)
-                    break
-                n += 1
-                queue = queue[max(1, len(times)) + on_red:]
-            self._clearing[key] = max(round(n, 1), 1.1 if n > 1 else 0.1)
+                gone = len(times) if len(times) == len(queue) else max(1, len(times)) + on_red
+                each += [n + min(1.0, times[i] / green) if i < len(times) else n + 1 for i in range(len(queue[:gone]))]
+                n, queue = n + 1, queue[gone:]
+            self._clearing[key] = each
         return self._clearing[key]
 
     def _cross_times(self, queue, green):
@@ -812,22 +928,32 @@ class Engine:
         many seconds, or are too close to stop when it turns yellow."""
         names = "length", "minGap", "maxSpeed", "usualPosAcc", "usualNegAcc", "maxPosAcc", "maxNegAcc", "headwayTime"
         cars, at = [], 0.0
-        for limit, turn, *vals in queue:
+        for limit, link, until, kind, *vals in queue:
             p = dict(zip(names, vals))
-            cars.append(SimpleNamespace(p=p, pos=at - p["minGap"], speed=0.0, limit=min(limit, p["maxSpeed"]), turn=turn))
+            if self._turn_secs(p, 0.0, p["minGap"], link) + (REACTION[kind] + self.interval if self.reactions else 0.0) > until:
+                until = math.inf  # as in _time_to_turn
+            cars.append(SimpleNamespace(p=p, pos=at - p["minGap"], speed=0.0, limit=min(limit, p["maxSpeed"]), link=link, until=until, ready=None,
+                                        react=REACTION[kind] if self.reactions else 0.0))
             at = cars[-1].pos - p["length"]
         times, t, dt = [], 0.0, self.interval
         while len(times) < len(cars):
             front = cars[len(times)]
-            if t >= green and front.speed ** 2 / (2 * front.p["maxNegAcc"]) <= 0.5 - front.pos:
+            late = t >= green + (min(1.0, front.react) if front.link.road_link.type != "turn_left" else 0) or self._turn_secs(front.p, front.speed, -front.pos, front.link) > front.until - t
+            if late and front.speed ** 2 / (2 * front.p["maxNegAcc"]) <= 0.5 - front.pos:
                 break
-            accs = []
-            for i, c in enumerate(cars):  # as in _accel
-                v0 = min(c.limit, math.sqrt(c.turn ** 2 + 2 * c.p["usualNegAcc"] * max(-c.pos, 0.0)))
-                lead = cars[i - 1] if i else SimpleNamespace(pos=1e6, speed=c.speed, p={"length": 0.0})
+            accs = {}
+            for i in range(max(0, len(times) - 2), len(cars)):  # as in _accel
+                c = cars[i]
+                if i and c.speed == 0 == cars[i - 1].speed:
+                    break  # nobody from here back has moved yet
+                v0 = min(c.limit, math.sqrt(c.link.max_speed ** 2 + 2 * c.p["usualNegAcc"] * max(-c.pos, 0.0)))
+                lead = cars[i - 1] if i - 1 in accs else SimpleNamespace(pos=1e6, speed=c.speed, p={"length": 0.0})
                 acc = self._follow(c, lead.pos - lead.p["length"] - c.pos, lead.speed, v0)
-                accs.append(max(-c.p["maxNegAcc"], min(c.p["maxPosAcc"], acc)))
-            for c, acc in zip(cars, accs):
+                acc = max(-c.p["maxNegAcc"], min(c.p["maxPosAcc"], acc))
+                delay = max(0.0, c.react + DISTRACTED * sum(DISTRACTION) / 2 - (dt if i else 0.0))  # on average
+                accs[i] = self._start_up(c, acc, t, lambda: delay)
+            for i, acc in accs.items():
+                c = cars[i]
                 speed = max(0.0, c.speed + acc * dt)
                 move = (c.speed + speed) / 2 * dt
                 if c.pos < 0 <= c.pos + move:

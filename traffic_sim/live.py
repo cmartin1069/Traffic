@@ -20,7 +20,7 @@ from .viewer import CANVAS
 
 # settings section, key, label, min, max, step, unit, group
 SLIDERS = [
-    ("traffic", "vehicles_per_hour_per_entry", "Vehicles per hour, per entry road", 0, 800, 10, "", "Traffic"),
+    ("traffic", "vehicles_per_hour_per_entry", "Vehicles per hour, per entry road", 0, 1200, 10, "", "Traffic"),
     ("traffic", "truck_percent", "Trucks (new arrivals)", 0, 100, 1, "%", "Traffic"),
     ("traffic", "right_lane_straight_percent", "Straight traffic using the right lane (3-4 lanes)", 0, 100, 1, "%", "Traffic"),
     ("signals", "through_green_seconds", "Green light", 10, 90, 1, " sec", "Traffic lights"),

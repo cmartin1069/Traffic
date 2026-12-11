@@ -7,6 +7,7 @@
  "rlTrafficLight": false,
  "rightOnRed": true,
  "reroute": true,
+ "reactionTimes": true,
  "rightLaneStraight": 0.3,
  "laneChange": false,
  "saveReplay": false,

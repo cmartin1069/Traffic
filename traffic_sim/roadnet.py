@@ -75,6 +75,7 @@ class RoadLink:
         self.start_road, self.end_road, self.intersection = start_road, end_road, intersection
         self.lane_links = []
         self.oncoming = []  # for a left turn: the movements coming the other way that it crosses
+        self.crossed_by = []  # for those: the left turn
 
 
 class Road:
@@ -155,5 +156,7 @@ class RoadNet:
                 if rl.type == "turn_left":  # whoever turns right into the same road comes from straight across
                     other = [o.start_road for o in inter.road_links if o.type == "turn_right" and o.end_road is rl.end_road]
                     rl.oncoming = [o for o in inter.road_links if o.start_road in other and o.type != "turn_left"]
+                    for o in rl.oncoming:
+                        o.crossed_by.append(rl)
         for lane in self.lanes:
             lane.refresh()
