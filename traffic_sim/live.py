@@ -370,6 +370,8 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
     <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
     <span><span class="sw" style="background:#e5484d"></span>Stopped</span>
     <span><span class="sw" style="background:#ff5fd2"></span>Barrier</span></div>
+  <div class="row"><label><input type="checkbox" id="showturns" checked> Show where each vehicle turns next</label>
+    <span class="muted"><span style="color:#ffe14d">◀</span> left &nbsp;<span style="color:#fff">▲</span> straight &nbsp;<span style="color:#3dd68c">▶</span> right</span></div>
   <fieldset><legend>Click the map to add or remove</legend>
     <label><input type="radio" name="kind" id="short" checked> 50 ft lane obstruction</label>
     <label><input type="radio" name="kind"> Block-long lane closure</label>
@@ -420,6 +422,7 @@ $('reset').onclick=()=>{const re=SL.some(s=>restarts(s)&&s.id in values);values=
   for(const s of SL){s.input.value=s.value;s.out.textContent=text(s,s.value)}if(re){barriers=[];turns=[];start()}};
 $('again').onclick=start;
 const spd=$('spd');
+($('showturns').onchange=()=>{showTurns=$('showturns').checked})();
 // --- click a lane to add or remove a barrier
 let hover=null,press=null;
 const FT=0.3048;

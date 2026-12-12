@@ -588,6 +588,29 @@ class ShortestLineTest(unittest.TestCase):
         self.assertLess(longer / chose, 0.06)
 
 
+class TurnMarkTest(unittest.TestCase):
+    def test_vehicles_are_marked_with_their_next_turn(self):
+        e = engine(**{TRUCKS: 50})
+        told, did = {}, Counter()
+        for _ in range(400):
+            vs = e.frame()[3]
+            marks = {vs[k]: vs[k + 5] for k in range(0, len(vs), 6)}
+            for v in e.vehicles.values():
+                mark = marks[v.num]
+                self.assertEqual(mark & 1, v.type == "truck")
+                if v.d.is_link:
+                    self.assertEqual(mark >> 1, {"turn_left": 1, "go_straight": 2, "turn_right": 3}[v.d.road_link.type])
+                    if (v.num, v.ri) in told:
+                        self.assertEqual(told[v.num, v.ri], mark >> 1)  # it did what the mark said
+                        did[mark >> 1] += 1
+                elif v.d.road.end.virtual:
+                    self.assertEqual(mark >> 1, 0)  # leaving the map
+                elif v.d.length - v.pos < 50 * S.FT:
+                    told[v.num, v.ri] = mark >> 1
+            e.next_step()
+        self.assertEqual(set(did), {1, 2, 3})
+
+
 class RerouteTest(unittest.TestCase):
     def test_goes_another_way_to_the_same_place_when_the_line_is_long(self):
         e = Engine(roadnet=grid(2, 2), flows=[], record=False)

@@ -30,6 +30,11 @@ function lanePlaces(){  // for each lane at a light: its place from the left, an
     places=D.signals.map(s=>{const left=D.signals.filter(o=>o[0]===s[0]&&Math.cos(o[3]-s[3])>.9&&right(o,s)<right(s,s)-.1);
       return [left.length,right(s,s)-Math.min(...[...left,s].map(o=>right(o,s)))+s[4]/2]})}
   return places}
+let showTurns=false;  // mark each vehicle with where it's going at the next intersection?
+const TURN=['','#ffe14d','#fff','#3dd68c','',''];  // left, straight, right; exit and enter aren't drawn yet
+function turnMark(turn,r){  // a triangle on the vehicle, pointing that way
+  ctx.rotate((turn-2)*Math.PI/2);ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.8,-r);ctx.lineTo(-r*.8,r);ctx.closePath();
+  ctx.strokeStyle='#14171c';ctx.lineWidth=Math.max(1,r*.3);ctx.stroke();ctx.fillStyle=TURN[turn];ctx.fill()}
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them (0-1)
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
@@ -53,10 +58,11 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     let x=va[k+1],y=va[k+2],h=va[k+3];const j=cacheM.get(va[k]);let moving=true;
     if(j!==undefined){const dx=vb[j+1]-x,dy=vb[j+2]-y;moving=Math.hypot(dx,dy)>0.1*D.interval;
       x+=dx*a;y+=dy*a;let dh=vb[j+3]-h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));h+=dh*a}
-    const L=va[k+4]*scale,Wd=(va[k+5]?2.5:1.9)*scale;
+    const L=va[k+4]*scale,truck=va[k+5]&1,turn=va[k+5]>>1,Wd=(truck?2.5:1.9)*scale;
     ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(-h);
-    ctx.fillStyle=va[k+5]?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
+    ctx.fillStyle=truck?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
     if(!moving){ctx.fillStyle='#e5484d';ctx.fillRect(L/2-Math.max(1.5,L*0.15),-Wd/2,Math.max(1.5,L*0.15),Wd)}
+    if(showTurns&&TURN[turn])turnMark(turn,Math.max(3,scale));
     ctx.restore()}
   ctx.lineJoin='round';ctx.strokeStyle='#14171c';ctx.lineWidth=3;
   // on each lane, vehicles in line and the green lights it takes to clear them:

@@ -45,6 +45,8 @@ gaps and the road layout. Move one and watch the traffic react. Keep the black w
   (`left_turn_lane_feet` in the settings). The old left lane becomes a straight lane, and one-lane roads gain a left-turn
   arrow. Click again to remove it. Traffic keeps running.
 - Every start brings different traffic (the live page ignores `random_seed`).
+- Each vehicle has a small triangle pointing where it'll go at the next intersection: yellow for left, white for straight,
+  green for right, and none if it's leaving the map. Untick "Show where each vehicle turns next" to hide them.
 - The truck slider only affects vehicles that arrive after you move it.
 - The road sliders (lanes, grid size, block length) restart the traffic and remove barriers and left-turn lanes
   and zero the dials.

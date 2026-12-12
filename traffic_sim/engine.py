@@ -19,6 +19,7 @@ TRUCK = dict(length=12.0, width=2.5, maxPosAcc=1.2, maxNegAcc=4.0, usualPosAcc=0
 REACTION = {"car": 1.0, "truck": 1.5}  # s; typical reaction time. Each driver's is half to one and a half times this
 DISTRACTED = 0.1  # share of starts where the driver isn't paying attention...
 DISTRACTION = 1.0, 4.0  # s; ...and how much longer that takes
+TURNS = {"turn_left": 1, "go_straight": 2, "turn_right": 3, "exit": 4, "enter": 5}  # exit and enter: for later
 STOPPED = 0.1  # m/s; below this a vehicle counts as waiting (CityFlow convention)
 LOOKAHEAD = 250.0
 RECENT = 300.0  # s; live averages cover the last 5 minutes so they react to changes
@@ -849,7 +850,9 @@ class Engine:
         vs = []
         for v in self.vehicles.values():
             x, y, a = v.d.poly.at(max(v.pos - v.length / 2, 0.0))
-            vs += [v.num, round(x, 1), round(y, 1), round(a, 2), v.length, 1 if v.type == "truck" else 0]
+            # last number: 1 for a truck, plus twice what it's about to do (see TURNS; 0 if it's leaving the map)
+            vs += [v.num, round(x, 1), round(y, 1), round(a, 2), v.length,
+                   (v.type == "truck") + 2 * TURNS.get(self._move(v, v.ri), 0)]
         st = self.get_stats()
         return [round(self.time, 2),
                 [st["running"], st["waiting"], st["finished"], st["avg_speed"], st["avg_travel_time"]],
