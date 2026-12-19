@@ -45,6 +45,8 @@ gaps and the road layout. Move one and watch the traffic react. Keep the black w
   (`left_turn_lane_feet` in the settings). The old left lane becomes a straight lane, and one-lane roads gain a left-turn
   arrow. Click again to remove it. Traffic keeps running.
 - Every start brings different traffic (the live page ignores `random_seed`).
+- Average speed is over the last 5 minutes: every vehicle on the road, every second, with stopped vehicles counted as 0.
+  The chart under it tracks that speed for the whole run, with the vehicles-per-hour setting drawn beside it.
 - Each vehicle has a small triangle pointing where it'll go at the next intersection: yellow for left, white for straight,
   green for right, and none if it's leaving the map. Untick "Show where each vehicle turns next" to hide them.
 - The truck slider only affects vehicles that arrive after you move it.

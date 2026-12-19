@@ -65,6 +65,7 @@ class LiveEngine(Engine):
         self.dials = {}  # intersection, numbered as on the map -> seconds added to its [E-W green, E-W arrow, N-S green, N-S arrow]
         self._edges()
         self.trips = deque()  # (finish time, type, seconds) for recently finished vehicles
+        self.speeds = deque()  # (time, total speed, vehicles) each second, for the 5-minute average speed
         self.tune(cfg)
 
     def _roads(self, cfg, turns=()):
@@ -186,6 +187,9 @@ class LiveEngine(Engine):
                 self.pending[entry.id].append(v)
                 t += rng.expovariate(rate)
         super().next_step()
+        self.speeds.append((self.time, sum(v.speed for v in self.vehicles.values()), len(self.vehicles)))
+        while self.speeds[0][0] <= self.time - RECENT:
+            self.speeds.popleft()
 
     def _finish(self, v):
         super()._finish(v)
@@ -199,7 +203,9 @@ class LiveEngine(Engine):
             secs = [s for _, k, s in self.trips if k == kind]
             avg.append(round(sum(secs) / len(secs)) if secs else None)
         queued = sum(len(q) for q in self.pending.values())
-        return super().frame() + [[queued, *avg]]
+        seen = sum(n for _, _, n in self.speeds)  # every vehicle, every second, stopped ones as 0
+        speed = round(sum(s for _, s, _ in self.speeds) / seen, 2) if seen else None
+        return super().frame() + [[queued, *avg, speed, self.cfg["traffic"]["vehicles_per_hour_per_entry"]]]
 
 
 class Simulation:
@@ -354,6 +360,7 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:1px 0}td:las
 .sw{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
 .muted{color:#8b919c;font-size:12px}
 fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-size:12px}fieldset label{display:block}
+#chart{position:static;width:258px;height:120px;margin-top:8px;cursor:default}
 #tip{position:absolute;pointer-events:none;background:#262b34;border:1px solid #3a404b;border-radius:6px;padding:3px 8px;white-space:nowrap}
 #msg{background:#4a2226;border:1px solid #e5484d;border-radius:6px;padding:8px 10px;margin:8px 0}
 </style></head><body>
@@ -366,6 +373,8 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
     <label>Speed <select id="spd"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>30</option></select>x</label>
     <button id="again">Restart</button></div>
   <table id="stats"></table>
+  <canvas id="chart" width="258" height="120"></canvas>
+  <div class="muted"><span style="color:#4ea1ff">━</span> Average speed, last 5 min &nbsp;<span style="color:#ffa53a">━</span> Vehicles per hour, per entry road</div>
   <div class="row muted"><span><span class="sw" style="background:#4ea1ff"></span>Car</span>
     <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
     <span><span class="sw" style="background:#e5484d"></span>Stopped</span>
@@ -394,7 +403,7 @@ async function post(path,body){
 const lost=()=>say('Lost contact with the simulator. Start it again, then refresh this page.');
 let startNo=0;
 async function start(){
-  const me=++startNo;sid=null;
+  const me=++startNo;sid=null;hist=[];
   try{const r=await post('/start',{values,barriers,turns,dials});if(me!==startNo)return;
     setNet(r.net);took(r.net);q=r.frames;f=0;sid=r.sid;say('')}catch(e){lost()}}
 const ahead=()=>Math.ceil(spd.value*0.1/D.interval);  // keep little in hand so slider moves show quickly
@@ -539,11 +548,28 @@ function loop(now){
        <tr><td>Vehicles on the road</td><td>${st[0]}</td></tr>
        <tr><td>Stopped</td><td>${st[1]-x[0]}</td></tr>
        <tr><td>Waiting to get in</td><td>${x[0]}</td></tr>
-       <tr><td>Average speed</td><td>${(st[3]*2.237).toFixed(1)} mph</td></tr>
+       <tr><td>Average speed, last 5 min</td><td>${x[3]===null?'-':(x[3]*2.237).toFixed(1)+' mph'}</td></tr>
        <tr><td>Finished trips</td><td>${st[2]}</td></tr>
        <tr><td>Car trip, last 5 min</td><td>${trip(x[1])}</td></tr>
-       <tr><td>Truck trip, last 5 min</td><td>${trip(x[2])}</td></tr>`}
+       <tr><td>Truck trip, last 5 min</td><td>${trip(x[2])}</td></tr>`;
+    if(x[3]!==null&&(!hist.length||A[0]>=hist[hist.length-1][0]+10)){hist.push([A[0],x[3]*2.237,x[4]]);chart()}}
   requestAnimationFrame(loop)}
+// --- speed and traffic over the whole run, one point every 10 seconds
+let hist=[];
+function chart(){
+  const c=$('chart'),g=c.getContext('2d'),w=c.width,h=c.height,top=8,bot=h-16,left=26,right=w-32;
+  const T=Math.max(600,hist[hist.length-1][0]),most=Math.max(40,...hist.map(p=>p[1])),cars=SL[0].max;
+  const px=t=>left+(right-left)*t/T,py=(v,m)=>bot-(bot-top)*v/m;
+  g.clearRect(0,0,w,h);g.font='10px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle='#2b3039';
+  g.textBaseline='middle';
+  for(const f of [0,.5,1]){const y=py(f,1);g.beginPath();g.moveTo(left,y);g.lineTo(right,y);g.stroke();
+    g.fillStyle='#4ea1ff';g.textAlign='right';g.fillText(Math.round(most*f),left-4,y);
+    g.fillStyle='#ffa53a';g.textAlign='left';g.fillText(Math.round(cars*f),right+4,y)}
+  g.fillStyle='#8b919c';g.textBaseline='alphabetic';g.textAlign='left';g.fillText('0:00',left,h-2);
+  g.textAlign='right';g.fillText(fmt(T),right,h-2);g.textAlign='center';g.fillText('mph  ·  time  ·  veh/hr',(left+right)/2,h-2);
+  for(const [k,m,color] of [[2,cars,'#ffa53a'],[1,most,'#4ea1ff']]){
+    g.strokeStyle=color;g.lineWidth=1.5;g.beginPath();
+    hist.forEach((p,i)=>i?g.lineTo(px(p[0]),py(p[k],m)):g.moveTo(px(p[0]),py(p[k],m)));g.stroke()}}
 addEventListener('resize',()=>{if(D)setNet(D)});  // refit the map
 start();requestAnimationFrame(loop);
 </script></body></html>

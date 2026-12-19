@@ -588,6 +588,20 @@ class ShortestLineTest(unittest.TestCase):
         self.assertLess(longer / chose, 0.06)
 
 
+class AverageSpeedTest(unittest.TestCase):
+    def test_speed_is_averaged_over_every_vehicle_and_second_of_the_last_5_minutes(self):
+        e = engine()
+        each = []  # (total speed, vehicles) each second
+        for _ in range(420):
+            e.next_step()
+            each.append((sum(v.speed for v in e.vehicles.values()), len(e.vehicles)))
+        last = each[-300:]
+        self.assertAlmostEqual(e.frame()[8][3], sum(s for s, _ in last) / sum(n for _, n in last), places=2)
+        self.assertNotAlmostEqual(e.frame()[8][3], e.get_stats()["avg_speed"], places=1)  # not just this second
+        e.tune(with_sliders(e.cfg, {"traffic.vehicles_per_hour_per_entry": 900}))
+        self.assertEqual(e.frame()[8][4], 900)  # the traffic setting goes with it, for the chart
+
+
 class TurnMarkTest(unittest.TestCase):
     def test_vehicles_are_marked_with_their_next_turn(self):
         e = engine(**{TRUCKS: 50})
