@@ -591,12 +591,16 @@ class ShortestLineTest(unittest.TestCase):
 class AverageSpeedTest(unittest.TestCase):
     def test_speed_is_averaged_over_every_vehicle_and_second_of_the_last_5_minutes(self):
         e = engine()
-        each = []  # (total speed, vehicles) each second
+        each = []  # (total speed, vehicles, vehicles stopped) each second
         for _ in range(420):
             e.next_step()
-            each.append((sum(v.speed for v in e.vehicles.values()), len(e.vehicles)))
+            stats = e.get_stats()
+            each.append((sum(v.speed for v in e.vehicles.values()), len(e.vehicles), stats["waiting"] - e.frame()[8][0]))
         last = each[-300:]
-        self.assertAlmostEqual(e.frame()[8][3], sum(s for s, _ in last) / sum(n for _, n in last), places=2)
+        self.assertAlmostEqual(e.frame()[8][3], sum(s for s, _, _ in last) / sum(n for _, n, _ in last), places=2)
+        share = 100 * sum(w for _, _, w in last) / sum(n for _, n, _ in last)
+        self.assertEqual(e.frame()[8][5], round(share))  # percent stopped, the same way
+        self.assertTrue(0 < share < 100)
         self.assertNotAlmostEqual(e.frame()[8][3], e.get_stats()["avg_speed"], places=1)  # not just this second
         e.tune(with_sliders(e.cfg, {"traffic.vehicles_per_hour_per_entry": 900}))
         self.assertEqual(e.frame()[8][4], 900)  # the traffic setting goes with it, for the chart

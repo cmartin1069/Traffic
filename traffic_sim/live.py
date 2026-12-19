@@ -13,7 +13,7 @@ from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import settings as S
-from .engine import RECENT, Engine, Vehicle
+from .engine import RECENT, STOPPED, Engine, Vehicle
 from .generator import grid
 from .roadnet import RoadNet
 from .viewer import CANVAS
@@ -65,7 +65,7 @@ class LiveEngine(Engine):
         self.dials = {}  # intersection, numbered as on the map -> seconds added to its [E-W green, E-W arrow, N-S green, N-S arrow]
         self._edges()
         self.trips = deque()  # (finish time, type, seconds) for recently finished vehicles
-        self.speeds = deque()  # (time, total speed, vehicles) each second, for the 5-minute average speed
+        self.speeds = deque()  # (time, total speed, vehicles, vehicles stopped) each second, for the 5-minute averages
         self.tune(cfg)
 
     def _roads(self, cfg, turns=()):
@@ -187,7 +187,8 @@ class LiveEngine(Engine):
                 self.pending[entry.id].append(v)
                 t += rng.expovariate(rate)
         super().next_step()
-        self.speeds.append((self.time, sum(v.speed for v in self.vehicles.values()), len(self.vehicles)))
+        speeds = [v.speed for v in self.vehicles.values()]
+        self.speeds.append((self.time, sum(speeds), len(speeds), sum(s < STOPPED for s in speeds)))
         while self.speeds[0][0] <= self.time - RECENT:
             self.speeds.popleft()
 
@@ -203,9 +204,10 @@ class LiveEngine(Engine):
             secs = [s for _, k, s in self.trips if k == kind]
             avg.append(round(sum(secs) / len(secs)) if secs else None)
         queued = sum(len(q) for q in self.pending.values())
-        seen = sum(n for _, _, n in self.speeds)  # every vehicle, every second, stopped ones as 0
-        speed = round(sum(s for _, s, _ in self.speeds) / seen, 2) if seen else None
-        return super().frame() + [[queued, *avg, speed, self.cfg["traffic"]["vehicles_per_hour_per_entry"]]]
+        seen = sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0
+        speed = round(sum(s[1] for s in self.speeds) / seen, 2) if seen else None
+        stopped = round(100 * sum(s[3] for s in self.speeds) / seen) if seen else None
+        return super().frame() + [[queued, *avg, speed, self.cfg["traffic"]["vehicles_per_hour_per_entry"], stopped]]
 
 
 class Simulation:
@@ -548,6 +550,7 @@ function loop(now){
        <tr><td>Vehicles on the road</td><td>${st[0]}</td></tr>
        <tr><td>Stopped</td><td>${st[1]-x[0]}</td></tr>
        <tr><td>Waiting to get in</td><td>${x[0]}</td></tr>
+       <tr><td>Percent stopped, last 5 min</td><td>${x[5]===null?'-':x[5]+'%'}</td></tr>
        <tr><td>Average speed, last 5 min</td><td>${x[3]===null?'-':(x[3]*2.237).toFixed(1)+' mph'}</td></tr>
        <tr><td>Finished trips</td><td>${st[2]}</td></tr>
        <tr><td>Car trip, last 5 min</td><td>${trip(x[1])}</td></tr>
