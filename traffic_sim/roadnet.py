@@ -63,7 +63,8 @@ class LaneLink(Drivable):
         h0 = start.poly.at(start.length)[2]
         h1 = end.poly.at(0)[2]
         pts = bezier(start.poly.pts[-1], h0, end.poly.pts[0], h1)
-        speed = start.max_speed if road_link.type == "go_straight" else min(start.max_speed, turn_speed)
+        turn = road_link.type in ("turn_left", "turn_right")
+        speed = min(start.max_speed, turn_speed) if turn else min(start.max_speed, end.max_speed)
         super().__init__(f"{start.id}->{end.id}", pts, speed)
         self.road_link, self.start, self.end = road_link, start, end
         self.extra = False  # only for use while another lane is closed (see Engine.set_barriers)

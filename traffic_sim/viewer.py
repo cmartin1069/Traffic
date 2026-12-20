@@ -31,16 +31,17 @@ function lanePlaces(){  // for each lane at a light: its place from the left, an
       return [left.length,right(s,s)-Math.min(...[...left,s].map(o=>right(o,s)))+s[4]/2]})}
   return places}
 let showTurns=false;  // mark each vehicle with where it's going at the next intersection?
-const TURN=['','#ffe14d','#fff','#3dd68c','',''];  // left, straight, right; exit and enter aren't drawn yet
+const TURN=['','#ffe14d','#fff','#3dd68c','#c084fc','#c084fc'];  // left, straight, right, off-ramp, on-ramp
+const AIM=[0,-1,0,1,.5,-.5];  // which way each points, in quarter turns to the right
 function turnMark(turn,r){  // a triangle on the vehicle, pointing that way
-  ctx.rotate((turn-2)*Math.PI/2);ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.8,-r);ctx.lineTo(-r*.8,r);ctx.closePath();
+  ctx.rotate(AIM[turn]*Math.PI/2);ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.8,-r);ctx.lineTo(-r*.8,r);ctx.closePath();
   ctx.strokeStyle='#14171c';ctx.lineWidth=Math.max(1,r*.3);ctx.stroke();ctx.fillStyle=TURN[turn];ctx.fill()}
 const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them (0-1)
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
   ctx.lineCap='butt';ctx.lineJoin='round';
   ctx.fillStyle='#2a2f37';
-  for(const p of D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  for(const p of D.highway?[]:D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
   for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
@@ -62,7 +63,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(-h);
     ctx.fillStyle=truck?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
     if(!moving){ctx.fillStyle='#e5484d';ctx.fillRect(L/2-Math.max(1.5,L*0.15),-Wd/2,Math.max(1.5,L*0.15),Wd)}
-    if(showTurns&&TURN[turn])turnMark(turn,Math.max(3,scale));
+    if(showTurns&&TURN[turn]&&L>=3)turnMark(turn,Math.max(3,scale));
     ctx.restore()}
   ctx.lineJoin='round';ctx.strokeStyle='#14171c';ctx.lineWidth=3;
   // on each lane, vehicles in line and the green lights it takes to clear them:
@@ -78,7 +79,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     if(greens)put(greens.toFixed(1),greens>1?'#ff6369':'#6fb7ff',far?11:Math.min(13,2.6*scale),far?-26:4*scale+18)});
   ctx.textBaseline='alphabetic';ctx.textAlign='left';
   const [yellow,red]=D.colors||[10,25];
-  D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
+  if(!D.highway)D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
     const x=X(p[0]+p[2])+(far?42:4),y=Y(p[1]+p[2])-5,stopped=A[5][n],color=stopped>=red?'#ff6369':stopped>=yellow?'#ffd60a':'#3dd68c';
     for(const [num,unit,c,up] of [[A[4][n],' veh/min','#e4e6ea',17],[stopped,' stopped',color,0]]){
       let at=x;

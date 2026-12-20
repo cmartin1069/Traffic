@@ -46,14 +46,38 @@ gaps and the road layout. Move one and watch the traffic react. Keep the black w
   arrow. Click again to remove it. Traffic keeps running.
 - Every start brings different traffic (the live page ignores `random_seed`).
 - Percent stopped is the share of cars and trucks on the road that are standing still, averaged over the last 5 minutes.
+  It, the average speed and the trip times show only once the traffic has run a full 5 minutes.
 - Average speed is over the last 5 minutes: every vehicle on the road, every second, with stopped vehicles counted as 0.
   The chart under it tracks that speed for the whole run, with the vehicles-per-hour setting drawn beside it.
 - Each vehicle has a small triangle pointing where it'll go at the next intersection: yellow for left, white for straight,
-  green for right, and none if it's leaving the map. Untick "Show where each vehicle turns next" to hide them.
+  green for right, purple for a ramp, and none if it's leaving the map. They're left off vehicles too small to see.
+  Untick "Show where each vehicle turns next" to hide them.
 - The truck slider only affects vehicles that arrive after you move it.
 - The road sliders (lanes, grid size, block length) restart the traffic and remove barriers and left-turn lanes
   and zero the dials.
 - Raising the speed limit above 37 mph also raises top speeds, so vehicles can use it.
+
+#### Highway with ramps
+
+Pick **Highway with ramps** in the Roads menu at the top of the page. It's a straight highway, both ways, with an
+off-ramp and an on-ramp at each interchange, and no traffic lights. Its own sliders set the traffic coming on at each
+end and at each on-ramp, the share taking each off-ramp, the speed limits, and (restarting the traffic) lanes,
+interchanges, the distance between them and the merge-lane length. Barriers work as on the grid.
+
+- Cars aim for the speed limit and trucks for 90% of it, each driver a little faster or slower (the speed-variation
+  setting). Nobody goes more than 20% over.
+- A driver held up by a slower vehicle moves left to pass if that lane is moving faster. Afterwards all truck drivers
+  and half of car drivers move back right once the way is clear. Half of drivers in the right lane move left to make
+  room for traffic coming up an on-ramp.
+- With 3 or more lanes, trucks keep out of the left lane, as many states require. With 2 lanes they may pass on the
+  left. A barrier can still force a truck into the left lane.
+- Drivers taking an off-ramp head for the right lane from about a mile before it, and stop passing.
+- Traffic from an on-ramp speeds up on the ramp and in the merge lane, and moves over into a safe gap. The highway
+  driver behind eases off to let it in. If no gap comes, it slows and stops at the end of the merge lane until one does.
+- Off-ramps leave from the right lane. Drivers slow down on the ramp itself, to the ramp speed limit.
+- Vehicles come on at the map's edge only where there's a safe gap; the rest wait ("Waiting to get in").
+- Shortcuts for now: the ramps begin and end in the open (no cross street or ramp lights), there's no separate
+  slowing lane before an off-ramp, and the merge lane just ends rather than narrowing.
 
 ### Tweak the parameters
 

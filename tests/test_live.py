@@ -230,9 +230,9 @@ class LaneRuleTest(unittest.TestCase):
         e.widen([4])  # left-turn lanes too
         moves, move_over = [], e._move_over
 
-        def watch(v, lane):
+        def watch(v, lane, care=1.0):
             near = min(v.pos, v.d.length - v.pos)
-            if move_over(v, lane):
+            if move_over(v, lane, care):
                 moves.append(near)
                 return True
         e._move_over = watch
@@ -593,6 +593,8 @@ class AverageSpeedTest(unittest.TestCase):
         e = engine()
         each = []  # (total speed, vehicles, vehicles stopped) each second
         for _ in range(420):
+            if e.time < 300:
+                self.assertEqual(e.frame()[8][1:4] + e.frame()[8][5:], [None] * 4)  # trips, speed, stopped: not until 5 minutes in
             e.next_step()
             stats = e.get_stats()
             each.append((sum(v.speed for v in e.vehicles.values()), len(e.vehicles), stats["waiting"] - e.frame()[8][0]))
@@ -601,6 +603,7 @@ class AverageSpeedTest(unittest.TestCase):
         share = 100 * sum(w for _, _, w in last) / sum(n for _, n, _ in last)
         self.assertEqual(e.frame()[8][5], round(share))  # percent stopped, the same way
         self.assertTrue(0 < share < 100)
+        self.assertTrue(e.frame()[8][1] > 0 and e.frame()[8][2] > 0)  # car and truck trips by now
         self.assertNotAlmostEqual(e.frame()[8][3], e.get_stats()["avg_speed"], places=1)  # not just this second
         e.tune(with_sliders(e.cfg, {"traffic.vehicles_per_hour_per_entry": 900}))
         self.assertEqual(e.frame()[8][4], 900)  # the traffic setting goes with it, for the chart

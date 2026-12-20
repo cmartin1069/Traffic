@@ -36,8 +36,24 @@ DEFAULTS = {
         "right_lane_straight_percent": 30,
         "driver_speed_variation_percent": 10,
     },
+    "highway": {
+        "_notes": "The highway layout on the live page: a straight highway both ways, with an off-ramp and an on-ramp "
+                  "at each interchange. Traffic: vehicles_per_hour come on at each end, ramp_vehicles_per_hour at each "
+                  "on-ramp; exit_percent of the traffic passing each off-ramp takes it.",
+        "lanes_per_direction": 3,
+        "interchanges": 2,
+        "interchange_spacing_feet": 5000,
+        "merge_lane_feet": 1000,
+        "speed_limit_mph": 65,
+        "ramp_speed_mph": 45,
+        "vehicles_per_hour": 3000,
+        "ramp_vehicles_per_hour": 600,
+        "exit_percent": 15,
+    },
     "map": {
-        "_notes": "Color of an intersection's stopped-vehicle count: yellow or red from this many up, otherwise green.",
+        "_notes": "Color of an intersection's stopped-vehicle count: yellow or red from this many up, otherwise green. "
+                  "layout (live page): 0 = city grid, 1 = highway with ramps.",
+        "layout": 0,
         "yellow_at_stopped": 10,
         "red_at_stopped": 25,
     },

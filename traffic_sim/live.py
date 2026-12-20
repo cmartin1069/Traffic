@@ -4,6 +4,7 @@ The page drives the clock: it asks for the next few seconds of traffic and sends
 positions along, so closing or pausing the page pauses the simulation.
 """
 import copy
+import heapq
 import json
 import math
 import random
@@ -15,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from . import settings as S
 from .engine import RECENT, STOPPED, Engine, Vehicle
 from .generator import grid
+from .generator import highway
 from .roadnet import RoadNet
 from .viewer import CANVAS
 
@@ -25,6 +27,16 @@ SLIDERS = [
     ("traffic", "right_lane_straight_percent", "Straight traffic using the right lane (3-4 lanes)", 0, 100, 1, "%", "Traffic"),
     ("signals", "through_green_seconds", "Green light", 10, 90, 1, " sec", "Traffic lights"),
     ("signals", "left_turn_green_seconds", "Left-turn arrow", 5, 40, 1, " sec", "Traffic lights"),
+    ("map", "layout", "Layout", 0, 1, 1, "", "Layout"),  # shown as a menu, not a slider
+    ("highway", "vehicles_per_hour", "Vehicles per hour, coming on at each end", 0, 7000, 50, "", "Highway traffic"),
+    ("highway", "ramp_vehicles_per_hour", "Vehicles per hour, each on-ramp", 0, 1500, 25, "", "Highway traffic"),
+    ("highway", "exit_percent", "Traffic taking each off-ramp", 0, 50, 1, "%", "Highway traffic"),
+    ("highway", "speed_limit_mph", "Highway speed limit", 45, 80, 1, " mph", "Highway traffic"),
+    ("highway", "ramp_speed_mph", "Ramp speed limit", 20, 60, 1, " mph", "Highway traffic"),
+    ("highway", "lanes_per_direction", "Lanes each way", 2, 4, 1, "", "Highway roads (restarts the traffic)"),
+    ("highway", "interchanges", "Interchanges", 1, 4, 1, "", "Highway roads (restarts the traffic)"),
+    ("highway", "interchange_spacing_feet", "Distance between interchanges", 3000, 10000, 100, " ft", "Highway roads (restarts the traffic)"),
+    ("highway", "merge_lane_feet", "Merge lane after each on-ramp", 200, 2000, 50, " ft", "Highway roads (restarts the traffic)"),
     ("map", "yellow_at_stopped", "Yellow from", 1, 100, 1, " stopped", "Intersection colors"),
     ("map", "red_at_stopped", "Red from", 1, 100, 1, " stopped", "Intersection colors"),
     ("roads", "speed_limit_mph", "Speed limit", 20, 60, 1, " mph", "Driving"),
@@ -59,7 +71,7 @@ class LiveEngine(Engine):
     def __init__(self, cfg, seed=None):
         sim, rd = cfg["simulation"], cfg["roads"]
         super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
-                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False)
+                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False, highway=bool(cfg["map"]["layout"]))
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
         self.wanted, self.barriers, self.turns = [], [], []
         self.dials = {}  # intersection, numbered as on the map -> seconds added to its [E-W green, E-W arrow, N-S green, N-S arrow]
@@ -69,7 +81,10 @@ class LiveEngine(Engine):
         self.tune(cfg)
 
     def _roads(self, cfg, turns=()):
-        rd, sg = cfg["roads"], cfg["signals"]
+        rd, sg, hw = cfg["roads"], cfg["signals"], cfg["highway"]
+        if cfg["map"]["layout"]:
+            return highway(hw["lanes_per_direction"], hw["interchanges"], hw["interchange_spacing_feet"] * S.FT,
+                           hw["merge_lane_feet"] * S.FT, hw["speed_limit_mph"] * S.MPH, hw["ramp_speed_mph"] * S.MPH)
         return grid(rd["grid_rows"], rd["grid_cols"], rd["block_length_feet"] * S.FT, rd["lanes_per_direction"],
                     rd["speed_limit_mph"] * S.MPH, sg["through_green_seconds"], sg["left_turn_green_seconds"],
                     sg["yellow_seconds"], turns, rd["left_turn_lane_feet"] * S.FT)
@@ -77,6 +92,35 @@ class LiveEngine(Engine):
     def _edges(self):
         self.entries = [r for r in self.net.roads.values() if r.start.virtual]
         self.exits = [r for r in self.net.roads.values() if r.end.virtual]
+        self.ahead = {}  # on the highway: entry road -> the exits it leads to, nearest first
+        for entry in self.entries if self.highway else ():
+            dist, todo = {entry.id: 0.0}, [(0.0, entry.id)]
+            while todo:
+                d, r = heapq.heappop(todo)
+                for nxt in self.net.next_roads[r]:
+                    if nxt not in dist:
+                        dist[nxt] = d + self.net.roads[r].length
+                        heapq.heappush(todo, (dist[nxt], nxt))
+            self.ahead[entry.id] = sorted((x for x in self.exits if x.id in dist), key=lambda x: dist[x.id])
+
+    def _exit_for(self, entry):
+        """Where a vehicle coming on at entry leaves the map."""
+        if not self.highway:
+            return self.arrivals.choice([x for x in self.exits if x.end is not entry.start])
+        share = self.cfg["highway"]["exit_percent"] / 100
+        *ramps, last = self.ahead[entry.id]  # each off-ramp it passes, then the far end of the highway
+        return next((x for x in ramps if self.arrivals.random() < share), last)
+
+    def _rate(self, entry):
+        """Vehicles per second coming on at entry."""
+        if not self.highway:
+            return self.cfg["traffic"]["vehicles_per_hour_per_entry"] / 3600
+        hw = self.cfg["highway"]
+        return (hw["ramp_vehicles_per_hour"] if entry.id.startswith("ramp_") else hw["vehicles_per_hour"]) / 3600
+
+    def _limit(self, cfg):
+        """The speed limit, m/s."""
+        return (cfg["highway"] if cfg["map"]["layout"] else cfg["roads"])["speed_limit_mph"] * S.MPH
 
     def widen(self, turns):
         """Have left-turn lanes at exactly these intersections (numbered as on the map). True if that's a change.
@@ -127,15 +171,18 @@ class LiveEngine(Engine):
     def tune(self, cfg):
         """Apply settings to the running traffic (everything except the road layout)."""
         self.cfg = cfg
-        share = cfg["traffic"]["right_lane_straight_percent"] / 100
+        share = None if self.highway else cfg["traffic"]["right_lane_straight_percent"] / 100
         if share != self.right_straight:
             self.right_straight = share
             self.right_lane.clear()
-        limit, turn = cfg["roads"]["speed_limit_mph"] * S.MPH, cfg["roads"]["turn_speed_mph"] * S.MPH
+        limit, turn = self._limit(cfg), cfg["roads"]["turn_speed_mph"] * S.MPH
         for lane in self.net.lanes:
-            lane.max_speed = limit
+            # on a highway drivers pick their own speed around the limit (see below); none go 20% over it
+            lane.max_speed = cfg["highway"]["ramp_speed_mph"] * S.MPH if lane.road.id.startswith("ramp_") else (
+                limit * 1.2 if self.highway else limit)
         for ll in self.net.links:
-            ll.max_speed = limit if ll.road_link.type == "go_straight" else min(limit, turn)
+            turns = ll.road_link.type in ("turn_left", "turn_right")
+            ll.max_speed = min(ll.start.max_speed, turn) if turns else min(ll.start.max_speed, ll.end.max_speed)
         sg = cfg["signals"]
         base = [sg["through_green_seconds"], sg["left_turn_green_seconds"]] * 2
         for n, inter in enumerate(self._controlled()):  # same phase order as generator.grid
@@ -145,11 +192,13 @@ class LiveEngine(Engine):
             times = [t for light in lights for t in (light, sg["yellow_seconds"])]
             inter.phases = [(t, links) for t, (_, links) in zip(times, inter.phases)]
         # the top speeds in the settings suit a limit of up to 37 mph: a higher one raises them, or vehicles couldn't use it
-        boost = max(1.0, cfg["roads"]["speed_limit_mph"] / 37)
+        boost = max(1.0, limit / (37 * S.MPH))
         self.params = {}
         for kind in ("car", "truck"):
             p = S.vehicle_params(cfg[kind + "s"], kind)
-            self.params[kind] = {**p, "maxSpeed": p["maxSpeed"] * boost}
+            # on a highway: cars aim for the limit, trucks for 90% of it, each driver a little faster or slower
+            top = limit * (0.9 if kind == "truck" else 1.0) if self.highway else p["maxSpeed"] * boost
+            self.params[kind] = {**p, "maxSpeed": top}
         for v in [*self.vehicles.values(), *(v for q in self.pending.values() for v in q)]:
             self._adjust(v)
 
@@ -173,13 +222,14 @@ class LiveEngine(Engine):
 
     def next_step(self):
         tr = self.cfg["traffic"]
-        rate, spread = tr["vehicles_per_hour_per_entry"] / 3600, tr["driver_speed_variation_percent"] / 100
+        spread = tr["driver_speed_variation_percent"] / 100
         rng = self.arrivals
-        for entry in self.entries if rate > 0 else ():
-            t = rng.expovariate(rate)
+        for entry in self.entries:
+            rate = self._rate(entry)
+            t = rng.expovariate(rate) if rate > 0 else math.inf
             while t < self.interval:
                 kind = "truck" if rng.random() * 100 < tr["truck_percent"] else "car"
-                exit_ = rng.choice([x for x in self.exits if x.end is not entry.start])
+                exit_ = self._exit_for(entry)
                 v = Vehicle(f"live_{self._num}", self._num, self.params[kind], self._resolve([entry.id, exit_.id]), self.time)
                 v.pace = rng.uniform(1 - spread, 1 + spread)
                 self._adjust(v)
@@ -202,12 +252,13 @@ class LiveEngine(Engine):
         avg = []
         for kind in ("car", "truck"):
             secs = [s for _, k, s in self.trips if k == kind]
-            avg.append(round(sum(secs) / len(secs)) if secs else None)
+            avg.append(round(sum(secs) / len(secs)) if secs and self.time >= RECENT else None)  # early on, only quick trips have finished
         queued = sum(len(q) for q in self.pending.values())
-        seen = sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0
+        seen = self.time >= RECENT and sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0; none until 5 minutes in
         speed = round(sum(s[1] for s in self.speeds) / seen, 2) if seen else None
         stopped = round(100 * sum(s[3] for s in self.speeds) / seen) if seen else None
-        return super().frame() + [[queued, *avg, speed, self.cfg["traffic"]["vehicles_per_hour_per_entry"], stopped]]
+        demand = self.cfg["highway"]["vehicles_per_hour"] if self.highway else self.cfg["traffic"]["vehicles_per_hour_per_entry"]
+        return super().frame() + [[queued, *avg, speed, demand, stopped]]
 
 
 class Simulation:
@@ -232,7 +283,7 @@ class Simulation:
         """The roads to draw, and the first two frames of traffic on them."""
         net = self.eng.replay_data()
         roads = {}  # for each lane: which road it's on, its place from the left (-1: added left-turn lane), lanes on that road
-        net["barriers"], net["turns"] = self.eng.barriers, self.eng.turns
+        net["barriers"], net["turns"], net["highway"] = self.eng.barriers, self.eng.turns, self.eng.highway
         net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.place, sum(not x.pocket for x in l.road.lanes)]
                             for l in self.eng.net.lanes]
         frames = [self.eng.frame()]
@@ -347,7 +398,7 @@ PAGE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Live Traffic</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#14171c;color:#e4e6ea;font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden}
 #ui{position:absolute;inset:0 auto 0 0;width:290px;overflow-y:auto;background:#1a1e25;border-right:1px solid #2b3039;padding:14px 16px}
 canvas{position:absolute;left:290px;top:0;width:calc(100vw - 290px);height:100vh;cursor:grab}
@@ -370,23 +421,24 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
 <div id="tip" hidden></div>
 <div id="ui">
   <h1>Live traffic</h1>
+  <div class="row"><label>Roads <select id="layout"><option value="0">City grid</option><option value="1">Highway with ramps</option></select></label></div>
   <div id="msg" role="alert" hidden></div>
   <div class="row"><button id="play">Pause</button>
     <label>Speed <select id="spd"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>30</option></select>x</label>
     <button id="again">Restart</button></div>
   <table id="stats"></table>
   <canvas id="chart" width="258" height="120"></canvas>
-  <div class="muted"><span style="color:#4ea1ff">━</span> Average speed, last 5 min &nbsp;<span style="color:#ffa53a">━</span> Vehicles per hour, per entry road</div>
+  <div class="muted"><span style="color:#4ea1ff">━</span> Average speed, last 5 min &nbsp;<span style="color:#ffa53a">━</span> <span id="demandname">Vehicles per hour, per entry road</span></div>
   <div class="row muted"><span><span class="sw" style="background:#4ea1ff"></span>Car</span>
     <span><span class="sw" style="background:#ffa53a"></span>Truck</span>
     <span><span class="sw" style="background:#e5484d"></span>Stopped</span>
     <span><span class="sw" style="background:#ff5fd2"></span>Barrier</span></div>
   <div class="row"><label><input type="checkbox" id="showturns" checked> Show where each vehicle turns next</label>
-    <span class="muted"><span style="color:#ffe14d">◀</span> left &nbsp;<span style="color:#fff">▲</span> straight &nbsp;<span style="color:#3dd68c">▶</span> right</span></div>
+    <span class="muted"><span style="color:#ffe14d">◀</span> left &nbsp;<span style="color:#fff">▲</span> straight &nbsp;<span style="color:#3dd68c">▶</span> right &nbsp;<span style="color:#c084fc">◆</span> ramp</span></div>
   <fieldset><legend>Click the map to add or remove</legend>
     <label><input type="radio" name="kind" id="short" checked> 50 ft lane obstruction</label>
     <label><input type="radio" name="kind"> Block-long lane closure</label>
-    <label><input type="radio" name="kind" id="turnlane"> Left-turn lanes at an intersection</label></fieldset>
+    <label id="turnlanes"><input type="radio" name="kind" id="turnlane"> Left-turn lanes at an intersection</label></fieldset>
   <button id="open" hidden></button>
   <div class="muted">Drag to pan, scroll to zoom in.<br>Veh/min: all vehicles through that intersection, averaged over the last 5 minutes.<br>Stopped: vehicles standing still there or on the blocks leading to it, averaged over the last minute. <br>Small numbers at the lights: how many vehicles are in line on each lane (each counts until it's past the light), then how many green lights it takes to clear that line. Blue: clears in one green. Red: needs more than one.<br>Dials by each intersection: seconds added to or taken off its lights. ● is the green light, ↰ the left arrow, ↔ east-west, ↕ north-south. Scroll on a dial or drag it up or down.</div>
   <div id="sliders"></div>
@@ -396,7 +448,7 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
 __CANVAS__
 const SL=__SLIDERS__,$=id=>document.getElementById(id);
 let values={},barriers=[],turns=[],dials={},sid=null,q=[],f=0,busy=false,playing=true,last=performance.now();
-const restarts=s=>s.group.startsWith('Roads');
+const restarts=s=>s.group.includes('restarts');
 const text=(s,v)=>s.id==='roads.grid_rows'?`${v} × ${v}`:v+s.unit;
 function say(t){$('msg').textContent=t;$('msg').hidden=!t}
 async function post(path,body){
@@ -418,10 +470,23 @@ async function recount(){  // while paused, show what changing the lights does t
   if(playing||sid===null)return;const mine=sid;
   try{const r=await post('/step',{sid:mine,n:0,values,barriers,turns,dials});
     if(mine===sid&&!playing&&r.lines)for(const A of q.slice(0,2))[A[6],A[7]]=r.lines}catch(e){lost()}}
-let group='';
+// --- which roads: the layout menu, and the sliders that go with each layout
+const LAYOUT=SL.find(s=>s.id==='map.layout'),onHighway=()=>+$('layout').value===1;
+const only=s=>s.id.startsWith('highway.')?1:/^(roads|signals|map)\.|per_entry|right_lane/.test(s.id)?0:-1;  // -1: both
+const demand=()=>SL.find(s=>s.id===(onHighway()?'highway.vehicles_per_hour':'traffic.vehicles_per_hour_per_entry'));
+function showLayout(){
+  const hw=+onHighway();
+  for(const s of SL)if(s.el)s.el.hidden=only(s)>=0&&only(s)!==hw;
+  for(const h of $('sliders').querySelectorAll('h2'))h.hidden=SL.every(s=>s.h!==h||s.el.hidden);
+  $('turnlanes').hidden=!!hw;if(hw&&$('turnlane').checked)$('short').checked=true;
+  $('demandname').textContent=demand().label}
+$('layout').value=LAYOUT.value;
+$('layout').onchange=()=>{values={...values,'map.layout':+$('layout').value};barriers=[];turns=[];dials={};showLayout();start()};
+let group='',head=null;
 for(const s of SL){
-  if(s.group!==group){group=s.group;const h=document.createElement('h2');h.textContent=group;$('sliders').append(h)}
-  const l=document.createElement('label');l.className='s';
+  if(s===LAYOUT)continue;
+  if(s.group!==group){group=s.group;head=document.createElement('h2');head.textContent=group;$('sliders').append(head)}
+  const l=s.el=document.createElement('label');l.className='s';s.h=head;
   l.innerHTML='<span><span></span><output></output></span><input type="range">';
   l.querySelector('span span').textContent=s.label;
   const i=s.input=l.querySelector('input'),o=s.out=l.querySelector('output');
@@ -429,8 +494,10 @@ for(const s of SL){
   i.oninput=()=>{o.textContent=text(s,+i.value);values[s.id]=+i.value;recount()};
   if(restarts(s))i.onchange=()=>{barriers=[];turns=[];dials={};start()};  // new roads, so old barriers no longer fit
   $('sliders').append(l)}
-$('reset').onclick=()=>{const re=SL.some(s=>restarts(s)&&s.id in values);values={};dials={};
-  for(const s of SL){s.input.value=s.value;s.out.textContent=text(s,s.value)}if(re){barriers=[];turns=[];start()}};
+showLayout();
+$('reset').onclick=()=>{const re=SL.some(s=>restarts(s)&&s.id in values);  // the layout stays as it is
+  values='map.layout' in values?{'map.layout':values['map.layout']}:{};dials={};
+  for(const s of SL)if(s!==LAYOUT){s.input.value=s.value;s.out.textContent=text(s,s.value)}if(re){barriers=[];turns=[];start()}};
 $('again').onclick=start;
 const spd=$('spd');
 ($('showturns').onchange=()=>{showTurns=$('showturns').checked})();
@@ -480,7 +547,7 @@ function turnDial({n,k},v){
   dials={...dials,[n]:d};if(d.every(x=>!x))delete dials[n];recount()}
 function dialSpots(){  // [{n: intersection, k: which dial, x, y: where on the screen}], or none if there's no room to draw them
   const I=D.intersections,far=scale<3.5,out=[];
-  if(!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
+  if(D.highway||!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
   I.forEach((p,n)=>{for(let k=0;k<4;k++)if(!(k%2)||D.phases[n].length>4)  // no arrow: no dial for it
     out.push({n,k,x:X(p[0]+p[2])+30+26*(k%2),y:Y(p[1]-p[2])+(far?54:30)+26*(k>>1)})});
   return out}
@@ -555,13 +622,13 @@ function loop(now){
        <tr><td>Finished trips</td><td>${st[2]}</td></tr>
        <tr><td>Car trip, last 5 min</td><td>${trip(x[1])}</td></tr>
        <tr><td>Truck trip, last 5 min</td><td>${trip(x[2])}</td></tr>`;
-    if(x[3]!==null&&(!hist.length||A[0]>=hist[hist.length-1][0]+10)){hist.push([A[0],x[3]*2.237,x[4]]);chart()}}
+    if(!hist.length||A[0]>=hist[hist.length-1][0]+10){hist.push([A[0],x[3]===null?null:x[3]*2.237,x[4]]);chart()}}
   requestAnimationFrame(loop)}
 // --- speed and traffic over the whole run, one point every 10 seconds
 let hist=[];
 function chart(){
   const c=$('chart'),g=c.getContext('2d'),w=c.width,h=c.height,top=8,bot=h-16,left=26,right=w-32;
-  const T=Math.max(600,hist[hist.length-1][0]),most=Math.max(40,...hist.map(p=>p[1])),cars=SL[0].max;
+  const T=Math.max(600,hist[hist.length-1][0]),most=Math.max(40,...hist.map(p=>p[1]||0)),cars=demand().max;
   const px=t=>left+(right-left)*t/T,py=(v,m)=>bot-(bot-top)*v/m;
   g.clearRect(0,0,w,h);g.font='10px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle='#2b3039';
   g.textBaseline='middle';
@@ -572,7 +639,8 @@ function chart(){
   g.textAlign='right';g.fillText(fmt(T),right,h-2);g.textAlign='center';g.fillText('mph  ·  time  ·  veh/hr',(left+right)/2,h-2);
   for(const [k,m,color] of [[2,cars,'#ffa53a'],[1,most,'#4ea1ff']]){
     g.strokeStyle=color;g.lineWidth=1.5;g.beginPath();
-    hist.forEach((p,i)=>i?g.lineTo(px(p[0]),py(p[k],m)):g.moveTo(px(p[0]),py(p[k],m)));g.stroke()}}
+    let on=false;for(const p of hist)if(p[k]!==null){on?g.lineTo(px(p[0]),py(p[k],m)):g.moveTo(px(p[0]),py(p[k],m));on=true}
+    g.stroke()}}  // the speed line starts once there are 5 minutes to average
 addEventListener('resize',()=>{if(D)setNet(D)});  // refit the map
 start();requestAnimationFrame(loop);
 </script></body></html>

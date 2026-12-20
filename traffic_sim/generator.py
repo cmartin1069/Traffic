@@ -110,3 +110,71 @@ def random_flows(roadnet, duration=1800, demand=300, truck_share=0.15, seed=0,
             t += rng.expovariate(demand / 3600)
     flows.sort(key=lambda f: f["startTime"])
     return flows
+
+
+def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.06, ramp_speed=20.12):
+    """A straight highway, both ways, with an off-ramp and an on-ramp at each interchange.
+
+    Eastbound, at each interchange: the off-ramp leaves the right lane, the on-ramp joins an added merge lane,
+    and that lane ends merge_lane metres on. Ramps begin and end in the open (there's no cross street yet).
+    Each ramp is in two parts: the half nearer the highway is driven at highway speed, the far half at ramp_speed.
+    Westbound is the same, turned around. Road ids: e_/w_ highway, e_off1a (fast part), ramp_e_off1b (slow part)...
+    """
+    w, lead, half = 4.0, 800.0, 250.0  # lane width; highway before the first interchange; off-ramp to on-ramp / 2
+    merge_lane = max(60.0, min(merge_lane, spacing - 2 * half - 150))
+    length = 2 * lead + (interchanges - 1) * spacing
+    edge = -w * lanes  # right edge of the eastbound lanes
+    nodes, roads, links = {}, [], {}
+
+    def node(id, x, y, virtual=False, width=5.0):
+        nodes[id] = {"id": id, "point": {"x": x, "y": y}, "width": 0 if virtual else width, "roads": [],
+                     "roadLinks": [], "trafficLight": {"lightphases": []}, "virtual": virtual}
+        return id
+
+    def road(id, a, b, pts, n, top):
+        roads.append({"id": id, "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a,
+                      "endIntersection": b, "lanes": [{"width": w, "maxSpeed": top} for _ in range(n)]})
+        nodes[a]["roads"].append(id)
+        nodes[b]["roads"].append(id)
+        return id
+
+    def link(at, kind, a, b, pairs):
+        nodes[at]["roadLinks"].append({"type": kind, "startRoad": a, "endRoad": b,
+                                       "laneLinks": [{"startLaneIndex": s, "endLaneIndex": e, "points": []} for s, e in pairs]})
+
+    for d in "ew":
+        flip = (lambda x, y: (x, y)) if d == "e" else (lambda x, y: (length - x, -y))  # westbound: turned around
+        at = lambda x, y=0.0: flip(x, y)
+        prev = node(f"{d}_start", *at(0), virtual=True)
+        prev_road, px = None, 0.0  # px: where prev is, measured eastbound
+        straight = list(zip(range(lanes), range(lanes)))
+        for i in range(interchanges):
+            xc = lead + i * spacing
+            xd, xm = xc - half, xc + half
+            diverge, merge, ends = node(f"{d}_diverge{i + 1}", *at(xd)), node(f"{d}_merge{i + 1}", *at(xm)), node(f"{d}_ends{i + 1}", *at(xm + merge_lane))
+            before = road(f"{d}_{i}a", prev, diverge, [at(px), at(xd)], lanes, speed)
+            if prev_road:
+                link(prev, "go_straight", prev_road, before, straight)
+            between = road(f"{d}_{i}b", diverge, merge, [at(xd), at(xm)], lanes, speed)
+            link(diverge, "go_straight", before, between, straight)
+            joined = road(f"{d}_{i}c", merge, ends, [at(xm), at(xm + merge_lane)], lanes + 1, speed)  # the added lane is the last
+            link(merge, "go_straight", between, joined, straight)
+            # off-ramp, from the right lane
+            bend = node(f"{d}_offbend{i + 1}", *at(xd + 180, edge - 30), width=3.0)
+            off_end = node(f"{d}_offend{i + 1}", *at(xc - 15, edge - 150), virtual=True)
+            off_a = road(f"{d}_off{i + 1}a", diverge, bend, [at(xd, edge), at(xd + 110, edge - 6), at(xd + 180, edge - 30)], 1, speed)
+            off_b = road(f"ramp_{d}_off{i + 1}b", bend, off_end, [at(xd + 180, edge - 30), at(xc - 25, edge - 80), at(xc - 15, edge - 150)], 1, ramp_speed)
+            link(diverge, "exit", before, off_a, [(lanes - 1, 0)])
+            link(bend, "go_straight", off_a, off_b, [(0, 0)])
+            # on-ramp, into the added lane
+            on_start = node(f"{d}_onstart{i + 1}", *at(xc + 15, edge - 150), virtual=True)
+            bend = node(f"{d}_onbend{i + 1}", *at(xm - 180, edge - 30), width=3.0)
+            on_a = road(f"ramp_{d}_on{i + 1}a", on_start, bend, [at(xc + 15, edge - 150), at(xc + 25, edge - 80), at(xm - 180, edge - 30)], 1, ramp_speed)
+            on_b = road(f"{d}_on{i + 1}b", bend, merge, [at(xm - 180, edge - 30), at(xm - 110, edge - 6), at(xm, edge)], 1, speed)
+            link(bend, "go_straight", on_a, on_b, [(0, 0)])
+            link(merge, "enter", on_b, joined, [(0, lanes)])
+            prev, prev_road, px = ends, joined, xm + merge_lane
+        end = node(f"{d}_end", *at(length), virtual=True)
+        last = road(f"{d}_{interchanges}a", prev, end, [at(px), at(length)], lanes, speed)
+        link(prev, "go_straight", prev_road, last, straight)
+    return {"intersections": list(nodes.values()), "roads": roads}
