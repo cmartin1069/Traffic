@@ -144,8 +144,8 @@ class LiveEngine(Engine):
                 lights = lights[::2]
             times = [t for light in lights for t in (light, sg["yellow_seconds"])]
             inter.phases = [(t, links) for t, (_, links) in zip(times, inter.phases)]
-        # raising the limit past its default raises top speeds too, or vehicles couldn't use it
-        boost = max(1.0, cfg["roads"]["speed_limit_mph"] / S.DEFAULTS["roads"]["speed_limit_mph"])
+        # the top speeds in the settings suit a limit of up to 37 mph: a higher one raises them, or vehicles couldn't use it
+        boost = max(1.0, cfg["roads"]["speed_limit_mph"] / 37)
         self.params = {}
         for kind in ("car", "truck"):
             p = S.vehicle_params(cfg[kind + "s"], kind)

@@ -18,7 +18,7 @@ DEFAULTS = {
         "grid_cols": 3,
         "block_length_feet": 1000,
         "lanes_per_direction": 3,
-        "speed_limit_mph": 37,
+        "speed_limit_mph": 40,
         "turn_speed_mph": 19,
         "left_turn_lane_feet": 200,
     },

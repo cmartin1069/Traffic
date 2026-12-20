@@ -81,7 +81,7 @@ class LiveSliderTest(unittest.TestCase):
         e = engine(**{DEMAND: 100, TRUCKS: 50})
         top = lambda: {t: max(v.speed for v in e.vehicles.values() if v.type == t) / S.MPH for t in ("car", "truck")}
         run(e, 200)
-        self.assertLess(top()["car"], 37.5)
+        self.assertLess(top()["car"], 40.5)
         move(e, **{LIMIT: 60})
         fastest = {"car": 0, "truck": 0}
         for _ in range(400):
