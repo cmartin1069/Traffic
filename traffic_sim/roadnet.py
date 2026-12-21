@@ -2,6 +2,7 @@
 from .geometry import Polyline, bezier, offset, trim, widened
 
 TAPER = 20.0  # m; how gradually a road widens for a left-turn lane
+UTURN_SPEED = 4.5  # m/s (10 mph) round a U-turn
 TURN_SPEED = 8.33  # m/s (~19 mph) cap on turning movements
 
 
@@ -43,6 +44,8 @@ class Lane(Drivable):
         return self.index - bool(self.road.lanes[0].pocket)
 
     def own_blocks(self):
+        if self.taper:  # where it's narrowed to less than a car's width, no one can drive
+            return [(self.length - self.taper / 2, self.length)]
         return [(0.0, self.length - self.pocket)] if self.pocket else []
 
     def allows(self, link):
@@ -93,9 +96,12 @@ class Intersection:
         self.point = (d["point"]["x"], d["point"]["y"])
         self.width = d.get("width", 0)
         self.virtual = d.get("virtual", False)
+        self.opening = d.get("opening", False)  # a gap in a median, for U-turns
         tl = d.get("trafficLight") or {}
         self.phases = [] if self.virtual else [
             (float(p["time"]), set(p.get("availableRoadLinks", []))) for p in tl.get("lightphases", [])]
+        self.roles = [p.get("role") for p in tl.get("lightphases", [])]  # which light each phase is (see generator.grid)
+        self.stop = d.get("stop")  # stop signs instead: "all" (all-way), or the axis that stops (0 east-west, 1 north-south)
         self.road_links = []
         self.phase, self.elapsed = 0, 0.0
 
@@ -120,14 +126,15 @@ class RoadNet:
             s, e = self.intersections[d["startIntersection"]], self.intersections[d["endIntersection"]]
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
+            road.axis = int(abs(pts[-1][1] - pts[0][1]) > abs(pts[-1][0] - pts[0][0]))  # 0 east-west, 1 north-south
             road.keep = d.get("keepLanes", False)  # no changing lanes on it (round a roundabout)
             road.seamless = d.get("seamless", False)  # lane changes allowed right up to its end (it just runs on)
-            acc = 0.0
+            acc = road.median = d.get("median", 0.0)  # m; half a median down the middle of the street
             wide = d.get("widen")  # [metres at the start, metres at the end] widened for left-turn lanes
             for i, ld in enumerate(d["lanes"]):
                 w = ld.get("width", 4.0)
-                if ld.get("pocket"):  # an added left-turn lane runs down the middle of the widened road
-                    lane_pts = trim(pts, s.width, e.width)
+                if ld.get("pocket"):  # an added left-turn lane runs down the middle of the widened road, or is cut into the median
+                    lane_pts = trim(offset(pts, acc - w / 2) if acc else pts, s.width, e.width)
                 else:
                     lane_pts = trim(offset(pts, acc + w / 2), s.width, e.width)
                     road.length = road.length or Polyline(lane_pts).length
@@ -136,6 +143,7 @@ class RoadNet:
                     acc += w
                 lane = Lane(road, i, lane_pts, w, ld.get("maxSpeed", 16.67))
                 lane.pocket = ld.get("pocket", 0.0)
+                lane.taper = ld.get("taper", 0.0)  # a merge lane narrowing to nothing over this far at its end
                 lane.blocks = lane.own_blocks()
                 road.lanes.append(lane)
             self.roads[road.id] = road
@@ -151,6 +159,8 @@ class RoadNet:
                 rl.yields = rd.get("yield", False)
                 for ld in rd.get("laneLinks", []):
                     ll = LaneLink(rl, rl.start_road.lanes[ld["startLaneIndex"]], rl.end_road.lanes[ld["endLaneIndex"]], turn_speed)
+                    if rd.get("uturn"):
+                        ll.max_speed = min(ll.max_speed, UTURN_SPEED)
                     ll.start.links.append(ll)
                     ll.end.in_links.append(ll)
                     rl.lane_links.append(ll)

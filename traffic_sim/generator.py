@@ -6,14 +6,22 @@ from .engine import CAR, TRUCK
 from .roadnet import TAPER, into_lanes, turn_lanes
 
 DIRS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # E, N, W, S
+MEDIAN = 8.0  # m (26 ft) wide: room for a 13 ft turn lane each way, back to back at a U-turn opening
 
 
 def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_green=15, yellow=3,
-         turn_lanes_at=(), turn_lane=61.0):
+         turn_lanes_at=(), turn_lane=61.0, stops=None, no_left=None, medians=(), bay=30.5):
     """rows x cols signalised grid, ringed by virtual (entry/exit) intersections.
 
+    lanes: each way, on every street, or (east-west streets, north-south streets).
     turn_lanes_at: ids of intersections where every road gets an added left-turn lane, turn_lane metres long.
+    stops: {intersection id: "all" for an all-way stop, or the axis whose traffic stops (two-way stop)}, in place of lights.
+    no_left: {intersection id: axes (0 east-west, 1 north-south) whose traffic may not turn left there}.
+    medians: axes whose streets have a median (a lane wide). Cut bay metres into it before each intersection is a lane
+    for left turns, and halfway along each block is an opening for U-turns, with its own bay.
     """
+    stops, no_left = stops or {}, no_left or {}
+    ways = lanes if isinstance(lanes, (tuple, list)) else (lanes, lanes)  # by axis: 0 east-west, 1 north-south
     def name(i, j):
         return f"intersection_{i}_{j}"
 
@@ -31,19 +39,37 @@ def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_gre
                 roads.append({
                     "id": f"road_{i}_{j}_{d}", "_dir": d, "_from": (i, j), "_to": k,
                     "points": [{"x": i * spacing, "y": j * spacing}, {"x": k[0] * spacing, "y": k[1] * spacing}],
-                    "lanes": [{"width": 4.0, "maxSpeed": speed} for _ in range(lanes)],
+                    "lanes": [{"width": 4.0, "maxSpeed": speed} for _ in range(ways[d % 2])],
                     "startIntersection": name(i, j), "endIntersection": name(*k),
                 })
 
+    openings = []  # U-turn openings halfway along blocks with a median
+    for r in [r for r in roads if r["_dir"] % 2 in medians and not is_virtual(*r["_from"]) and not is_virtual(*r["_to"])]:
+        if r["_dir"] >= 2:
+            continue  # each block once, from its eastbound or northbound road
+        back = next(b for b in roads if b["_from"] == r["_to"] and b["_to"] == r["_from"])
+        (i, j), (k, l) = r["_from"], r["_to"]
+        mid, at = f"opening_{i}_{j}_{r['_dir']}", {"x": (i + k) / 2 * spacing, "y": (j + l) / 2 * spacing}
+        for x in (r, back):
+            first = {**x, "id": x["id"] + "a", "_to": mid, "points": [x["points"][0], at], "lanes": [dict(d) for d in x["lanes"]],
+                     "endIntersection": mid}
+            x.update(id=x["id"] + "b", _from=mid, points=[at, x["points"][1]], startIntersection=mid)
+            roads.append(first)
+        openings.append((mid, at, r, back))
     turn_lane = min(turn_lane, (spacing - 40) / 2 - TAPER)
     for r in roads:
+        if r["_dir"] % 2 in medians:  # bays cut into the median, before intersections and U-turn openings
+            r["median"] = MEDIAN / 2
+            r["_extra"] = int(r["_to"] in nodeset and not is_virtual(*r["_to"]) or r["_to"] in [o[0] for o in openings])
+            if r["_extra"]:
+                r["lanes"].insert(0, {"width": 4.0, "maxSpeed": speed, "pocket": bay})
+            continue
         ends = [turn_lane if name(*r[k]) in turn_lanes_at else 0.0 for k in ("_from", "_to")]
         r["_extra"] = int(ends[1] > 0)
         if any(ends):
             r["widen"] = ends
         if r["_extra"]:
             r["lanes"].insert(0, {"width": 4.0, "maxSpeed": speed, "pocket": turn_lane})
-    end_lanes = into_lanes(lanes)
     turn = {0: "go_straight", 1: "turn_left", 3: "turn_right"}
 
     inters = []
@@ -57,32 +83,51 @@ def grid(rows=3, cols=3, spacing=300.0, lanes=3, speed=16.67, green=30, left_gre
             for a in inc:
                 for b in out:
                     t = turn.get((b["_dir"] - a["_dir"]) % 4)
+                    banned = a["_dir"] % 2 in no_left.get(name(i, j), ())
+                    if t == "turn_left" and banned:
+                        continue
+                    n = ways[a["_dir"] % 2] + a["_extra"]
+                    rules = {"go_straight": list(range(n)), "turn_right": [n - 1]} if banned else turn_lanes(n)  # no lane kept for lefts
                     if t:
                         links.append({"type": t, "startRoad": a["id"], "endRoad": b["id"], "_axis": a["_dir"] % 2,
                                       "laneLinks": [{"startLaneIndex": s, "endLaneIndex": e, "points": []}
-                                                    for s in turn_lanes(lanes + a["_extra"])[t]
-                                                    for e in (e + b["_extra"] for e in end_lanes[t])
+                                                    for s in rules[t]
+                                                    for e in (e + b["_extra"] for e in into_lanes(ways[b["_dir"] % 2])[t])
                                                     if t != "go_straight"  # no changing lanes while crossing
                                                     or s - a["_extra"] == e - b["_extra"]]})
         phases = []
-        if links:
+        if links and name(i, j) not in stops:
             for axis in (0, 1):  # 0 = east-west, 1 = north-south
                 # right turns share the straight-ahead light; only left turns have their own
                 # (with one lane and no added left-turn lane, everyone shares one light)
-                one = lanes == 1 and name(i, j) not in turn_lanes_at
+                one = ways[axis] == 1 and name(i, j) not in turn_lanes_at and axis not in medians
                 shared = ("go_straight", "turn_right") + (("turn_left",) if one else ())
-                for moves, dur in ((shared, green), (("turn_left",), left_green))[:1 if one else 2]:
+                for role, (moves, dur) in enumerate(((shared, green), (("turn_left",), left_green))[:1 if one else 2]):
                     sel = [k for k, l in enumerate(links) if l["_axis"] == axis and l["type"] in moves]
-                    if sel:
-                        phases.append({"time": dur, "availableRoadLinks": sel})
+                    if sel:  # role: which light it is, 0 east-west green, 1 its left arrow, 2 north-south green, 3 its arrow
+                        phases.append({"time": dur, "availableRoadLinks": sel, "role": 2 * axis + role})
                         phases.append({"time": yellow, "availableRoadLinks": []})
         for l in links:
             del l["_axis"]
         inters.append({
             "id": name(i, j), "point": {"x": i * spacing, "y": j * spacing}, "width": 0 if v else 20,
             "roads": [r["id"] for r in inc + out], "roadLinks": links,
-            "trafficLight": {"lightphases": phases}, "virtual": v,
+            "trafficLight": {"lightphases": phases}, "virtual": v, **({"stop": stops[name(i, j)]} if name(i, j) in stops else {}),
         })
+    for mid, at, r, back in openings:  # straight on, or U-turn from the bay (yielding to oncoming traffic)
+        ins = {x["id"]: x for x in roads if x["_to"] == mid}
+        outs = {x["_dir"]: x for x in roads if x["_from"] == mid}
+        links = []
+        for a in ins.values():
+            n = len(a["lanes"]) - 1  # less the bay
+            b = outs[a["_dir"]]
+            links.append({"type": "go_straight", "startRoad": a["id"], "endRoad": b["id"],
+                          "laneLinks": [{"startLaneIndex": s + 1, "endLaneIndex": s + b["_extra"], "points": []} for s in range(n)]})
+            u = outs[(a["_dir"] + 2) % 4]
+            links.append({"type": "turn_left", "startRoad": a["id"], "endRoad": u["id"], "yield": True, "uturn": True,
+                          "laneLinks": [{"startLaneIndex": 0, "endLaneIndex": u["_extra"], "points": []}]})
+        inters.append({"id": mid, "point": at, "width": 2.0, "roads": [*ins, *(x["id"] for x in outs.values())],
+                       "roadLinks": links, "trafficLight": {"lightphases": []}, "virtual": False, "opening": True})
     for r in roads:
         del r["_dir"], r["_from"], r["_to"], r["_extra"]
     return {"intersections": inters, "roads": roads}
@@ -122,7 +167,8 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
     Westbound is the same, turned around. Road ids: e_/w_ highway, e_off1a (fast part), ramp_e_off1b (slow part)...
     """
     w, lead, half = 4.0, 800.0, 250.0  # lane width; highway before the first interchange; off-ramp to on-ramp / 2
-    merge_lane = max(60.0, min(merge_lane, spacing - 2 * half - 150))
+    taper = 91.4  # m (300 ft, as is usual in the US); after its full width, the merge lane narrows to nothing over this far
+    merge_lane = max(60.0, min(merge_lane, spacing - 2 * half - 150 - taper))
     length = 2 * lead + (interchanges - 1) * spacing
     edge = -w * lanes  # right edge of the eastbound lanes
     nodes, roads, links = {}, [], {}
@@ -132,9 +178,10 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
                      "roadLinks": [], "trafficLight": {"lightphases": []}, "virtual": virtual}
         return id
 
-    def road(id, a, b, pts, n, top):
-        roads.append({"id": id, "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a,
-                      "endIntersection": b, "lanes": [{"width": w, "maxSpeed": top} for _ in range(n)]})
+    def road(id, a, b, pts, n, top, narrows=0.0):  # narrows: the last lane tapers off over this far at the end
+        roads.append({"id": id, "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a, "endIntersection": b,
+                      "lanes": [{"width": w, "maxSpeed": top, **({"taper": narrows} if narrows and k == n - 1 else {})}
+                                for k in range(n)]})
         nodes[a]["roads"].append(id)
         nodes[b]["roads"].append(id)
         return id
@@ -152,13 +199,13 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
         for i in range(interchanges):
             xc = lead + i * spacing
             xd, xm = xc - half, xc + half
-            diverge, merge, ends = node(f"{d}_diverge{i + 1}", *at(xd)), node(f"{d}_merge{i + 1}", *at(xm)), node(f"{d}_ends{i + 1}", *at(xm + merge_lane))
+            diverge, merge, ends = node(f"{d}_diverge{i + 1}", *at(xd)), node(f"{d}_merge{i + 1}", *at(xm)), node(f"{d}_ends{i + 1}", *at(xm + merge_lane + taper))
             before = road(f"{d}_{i}a", prev, diverge, [at(px), at(xd)], lanes, speed)
             if prev_road:
                 link(prev, "go_straight", prev_road, before, straight)
             between = road(f"{d}_{i}b", diverge, merge, [at(xd), at(xm)], lanes, speed)
             link(diverge, "go_straight", before, between, straight)
-            joined = road(f"{d}_{i}c", merge, ends, [at(xm), at(xm + merge_lane)], lanes + 1, speed)  # the added lane is the last
+            joined = road(f"{d}_{i}c", merge, ends, [at(xm), at(xm + merge_lane + taper)], lanes + 1, speed, taper)  # added lane last
             link(merge, "go_straight", between, joined, straight)
             # off-ramp, from the right lane
             bend = node(f"{d}_offbend{i + 1}", *at(xd + 180, edge - 30), width=3.0)
@@ -174,7 +221,7 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
             on_b = road(f"{d}_on{i + 1}b", bend, merge, [at(xm - 180, edge - 30), at(xm - 110, edge - 6), at(xm, edge)], 1, speed)
             link(bend, "go_straight", on_a, on_b, [(0, 0)])
             link(merge, "enter", on_b, joined, [(0, lanes)])
-            prev, prev_road, px = ends, joined, xm + merge_lane
+            prev, prev_road, px = ends, joined, xm + merge_lane + taper
         end = node(f"{d}_end", *at(length), virtual=True)
         last = road(f"{d}_{interchanges}a", prev, end, [at(px), at(length)], lanes, speed)
         link(prev, "go_straight", prev_road, last, straight)

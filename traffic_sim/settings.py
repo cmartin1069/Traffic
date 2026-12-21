@@ -13,20 +13,32 @@ DEFAULTS = {
     },
     "roads": {
         "_notes": "A grid of signalized intersections; traffic enters and leaves at the edges. "
-                  "left_turn_lane = length of the left-turn lanes you can add on the live page.",
+                  "left_turn_lane = length of the left-turn lanes you can add on the live page. "
+                  "lanes_per_direction: on the east-west streets (and on all of them outside the live page); "
+                  "lanes_north_south: on the north-south streets, on the live page. "
+                  "medians: 0 none, 1 east-west streets, 2 north-south, 3 all. A median has a turn lane "
+                  "(median_turn_lane_feet long) cut into it before each intersection, and an opening for U-turns halfway "
+                  "along each block, with its own turn lane.",
         "grid_rows": 3,
         "grid_cols": 3,
         "block_length_feet": 1000,
         "lanes_per_direction": 3,
+        "lanes_north_south": 3,
+        "medians": 0,
+        "median_turn_lane_feet": 100,
         "speed_limit_mph": 40,
         "turn_speed_mph": 19,
         "left_turn_lane_feet": 200,
     },
     "signals": {
-        "_notes": "Fixed-time cycle: E-W through, E-W left, N-S through, N-S left, each followed by yellow.",
+        "_notes": "Fixed-time cycle: E-W through, E-W left, N-S through, N-S left, each followed by yellow. "
+                  "left_turn_timing (live page): 0 = left arrow after the green, and during the green a flashing red "
+                  "(stop, then go when clear); 1 = left arrow before the green, and no left turns during it; "
+                  "2 = left arrow after the green, and during the green a flashing yellow (go when clear, no need to stop).",
         "through_green_seconds": 30,
         "left_turn_green_seconds": 15,
         "yellow_seconds": 3,
+        "left_turn_timing": 0,
     },
     "traffic": {
         "_notes": "Demand is per entry road. 3x3 grid has 12 entries, so 300 = 3,600 vehicles/hour total. "

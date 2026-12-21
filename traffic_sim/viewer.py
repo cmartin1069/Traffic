@@ -42,7 +42,9 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   ctx.lineCap='butt';ctx.lineJoin='round';
   ctx.fillStyle='#2a2f37';
   for(const p of D.layout?[]:D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  for(const [x,y,l,axis,w] of D.openings||[]){const a=(axis?w:l)*scale,b=(axis?l:w)*scale;ctx.fillRect(X(x)-a,Y(y)-b,2*a,2*b)}  // gaps in a median
   for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
+  for(const t of D.tapers||[]){ctx.beginPath();ctx.moveTo(X(t[0]),Y(t[1]));ctx.lineTo(X(t[2]),Y(t[3]));ctx.lineTo(X(t[4]),Y(t[5]));ctx.fill()}  // merge lanes narrowing off
   if(D.layout)for(const l of D.links){ctx.lineWidth=4*scale;path(l,0);ctx.stroke()}  // no intersection boxes: pave the joins
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}

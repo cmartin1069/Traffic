@@ -44,6 +44,22 @@ gaps and the road layout. Move one and watch the traffic react. Keep the black w
 - Choose "Left-turn lanes" and click an intersection to widen all its roads with an added left-turn-only lane, 200 ft long
   (`left_turn_lane_feet` in the settings). The old left lane becomes a straight lane, and one-lane roads gain a left-turn
   arrow. Click again to remove it. Traffic keeps running.
+- Choose "Stop signs" and click an intersection: each click goes lights → all-way stop → two-way stop where north-south
+  traffic stops → two-way stop where east-west traffic stops → lights. Every driver at a stop sign comes to a full stop.
+  At an all-way stop the first to stop goes first. At a two-way stop drivers wait for a gap in the street that doesn't
+  stop. Drivers whose paths don't cross go together, and a driver can start once the car crossing in front is halfway
+  through.
+- Choose "No left turns" and click an intersection: each click bans left turns from the east-west street, then from the
+  north-south street, then from both, then allows them again. Drivers who wanted that turn find another way; with a
+  median, that's a U-turn at the next opening and a right turn back.
+- "Lanes each way" has one slider for the east-west streets and one for the north-south streets.
+- "Medians" puts a 26 ft median down the east-west streets, the north-south streets, or all of them. Before each
+  intersection a left-turn lane is cut into it (100 ft, the "Turn lane cut into the median" slider). Halfway along
+  each block is an opening with its own turn lane each way, for U-turns, which drivers take at up to 10 mph, giving way
+  to traffic coming along the road they turn into.
+- "Left-turn timing" picks how left turns work at the lights: the arrow after the green, with a flashing red during the
+  green (stop, then go when clear; the default); the arrow before the green, with no left turns during it; or the arrow
+  after the green, with a flashing yellow during it (go when clear, no need to stop first).
 - Every start brings different traffic (the live page ignores `random_seed`).
 - Percent stopped is the share of cars and trucks on the road that are standing still, averaged over the last 5 minutes.
   It, the average speed and the trip times show only once the traffic has run a full 5 minutes.
@@ -53,8 +69,8 @@ gaps and the road layout. Move one and watch the traffic react. Keep the black w
   green for right, purple for a ramp, and none if it's leaving the map. They're left off vehicles too small to see.
   Untick "Show where each vehicle turns next" to hide them.
 - The truck slider only affects vehicles that arrive after you move it.
-- The road sliders (lanes, grid size, block length) restart the traffic and remove barriers and left-turn lanes
-  and zero the dials.
+- The road sliders (lanes, grid size, block length, medians) restart the traffic and remove barriers, left-turn lanes,
+  stop signs and banned turns, and zero the dials.
 - Raising the speed limit above 37 mph also raises top speeds, so vehicles can use it.
 
 #### Highway with ramps
@@ -73,11 +89,12 @@ interchanges, the distance between them and the merge-lane length. Barriers work
   left. A barrier can still force a truck into the left lane.
 - Drivers taking an off-ramp head for the right lane from about a mile before it, and stop passing.
 - Traffic from an on-ramp speeds up on the ramp and in the merge lane, and moves over into a safe gap. The highway
-  driver behind eases off to let it in. If no gap comes, it slows and stops at the end of the merge lane until one does.
+  driver behind eases off to let it in. After its full length the merge lane narrows to nothing over 300 ft (as is usual in the US); drivers
+  can use the first half of that, and if no gap comes they stop where it gets too narrow for a car until one does.
 - Off-ramps leave from the right lane. Drivers slow down on the ramp itself, to the ramp speed limit.
 - Vehicles come on at the map's edge only where there's a safe gap; the rest wait ("Waiting to get in").
-- Shortcuts for now: the ramps begin and end in the open (no cross street or ramp lights), there's no separate
-  slowing lane before an off-ramp, and the merge lane just ends rather than narrowing.
+- Shortcuts for now: the ramps begin and end in the open (no cross street or ramp lights), and there's no
+  separate slowing lane before an off-ramp.
 
 #### Roundabout
 

@@ -32,6 +32,7 @@ NEAREST = 30.0  # an obstruction can't be closer than this to the start of the b
 WEAVE = 25.0  # room a vehicle needs to swing between barriers in neighbouring lanes
 MERGE_AHEAD = 1000.0  # start looking for a gap this far before a turn (so: straight after the last intersection)...
 MERGE_AT = 60.0  # ...and this far before a barrier
+INTO_POCKET = 5.0  # m; drivers can slip into a left-turn lane until this close to its end
 MERGE_HELP = 200.0  # m; this close to where a driver must be in its lane, it and those beside it adjust speed to fit it in
 EASE = 0.5  # how hard it brakes to do so, as a share of normal braking
 CLEAR = 6.0  # s; a turn that must yield needs the other traffic at least this far off
@@ -50,6 +51,8 @@ GAP_BEFORE = 2.0  # s; a driver entering lets anyone going round who'd reach the
 GAP_AFTER = 1.0  # s; ...and goes only if the next one gets there at least this long after it, plus however long its own length takes
 LOOKING = 4.5  # m/s (10 mph); drivers come up to the yield line no faster than this, looking for a gap...
 EASE_IN = 0.2  # ...slowing down for it at this share of their normal braking, from well back
+# stop signs
+PAST = 0.5  # a driver at a stop sign goes once anyone crossing its way is this far through the intersection
 
 
 def vehicle_type(params):
@@ -74,6 +77,7 @@ class Vehicle:
         self.queued = None  # lane v has had to stop on: it's in that lane's line until it leaves the lane
         self.slower = SLOWER  # on a highway: how far below the speed it wants it'll be held before it pulls out to pass
         self.last_acc = None  # what it was doing a moment ago (for Engine.sluggish)
+        self.stop_since = None  # when it stopped at the stop sign it's waiting at
 
 
 class Engine:
@@ -205,13 +209,21 @@ class Engine:
         nr = v.route[k + 1]
         if nr.keep and not any(self._suits(ll.end, v, k + 1) for ll in lane.links if ll.end.road is nr and lane.allows(ll)):
             return False  # no changing lanes on the next road, so this lane must lead to one that suits the turn after
+        if lane.road.end.opening and nr.start is lane.road.end and self._move(v, k) == "go_straight":
+            # past a gap in the median the block goes on: already be as near the lane for the next turn as can be
+            good = [l for l in nr.lanes if self._suits(l, v, k + 1)]
+            gap = lambda l: min(abs(l.index - g.index) for g in good)
+            ahead = [ll.end for ll in lane.links if ll.end.road is nr]
+            if good and ahead and gap(ahead[0]) > min(gap(ll.end) for o in lane.road.open for ll in o.links if ll.end.road is nr):
+                return False
         side = v.side.get(k)
         return side is None or (lane is lane.road.open[-1]) == side
 
     def _share_right_lane(self, v, k):
         """If v goes straight at the end of the k-th road of its route, decide whether it does so from
         the right lane, holding up right turns, so that `right_straight` of such vehicles do."""
-        if self.right_straight is None or k in v.side or self._move(v, k) != "go_straight" or len(v.route[k].open) < 3:
+        if self.right_straight is None or k in v.side or self._move(v, k) != "go_straight" or len(v.route[k].open) < 3 \
+                or v.route[k].end.opening:  # (straight on past a gap in the median: any lane)
             return
         count = self.right_lane[v.route[k].id]
         if count[1] > 40:  # go by recent traffic
@@ -374,7 +386,7 @@ class Engine:
                 continue
             road.open = at_light
             n = len(at_light)  # the lanes still open share out the turns (on a highway, the right one takes the off-ramp)
-            rules = turn_lanes(n) if road.end.phases else {"go_straight": list(range(n)), "exit": [n - 1]}
+            rules = turn_lanes(n) if road.end.phases or road.end.stop is not None else {"go_straight": list(range(n)), "exit": [n - 1]}
             for k, lane in enumerate(at_light):
                 lane.moves = {move for move, lanes in rules.items() if k in lanes}
                 for rl in road.end.road_links:
@@ -439,6 +451,8 @@ class Engine:
             return None
         turn = v.route[v.ri + 1] if v.ri + 1 < len(v.route) else None
         goal = min(good, key=lambda l: (abs(l.index - lane.index), turn not in l.exits))
+        if goal is lane:
+            return None
         return lane.road.lanes[lane.index + (1 if goal.index > lane.index else -1)], left
 
     def _shorter_line(self, v):
@@ -464,7 +478,7 @@ class Engine:
             if lane.is_link:
                 continue
             for v in reversed(list(lst)):
-                if self._wrong_lane(v) and lane.length - v.pos <= self._lane_by(lane):
+                if self._wrong_lane(v) and lane.length - v.pos <= (INTO_POCKET if self._turn_pocket(v) else self._lane_by(lane)):
                     self._miss(v)  # too late to change lanes
                 wrong = self._wrong_lane(v)
                 if not (wrong or lane.blocks):
@@ -561,7 +575,8 @@ class Engine:
         if v.d.road.keep:
             return False
         ends = not v.d.links  # a merge lane: no way on but to move over, right to its end
-        if not v.d.road.seamless and (v.d.length - v.pos <= self._lane_by(v.d) and not ends or v.pos < min(LANE_BY, v.d.length / 4)) and not any(
+        by = INTO_POCKET if lane.pocket else self._lane_by(v.d)
+        if not v.d.road.seamless and (v.d.length - v.pos <= by and not ends or v.pos < min(LANE_BY, v.d.length / 4)) and not any(
                 b > v.pos and a - v.pos <= MERGE_AT for a, b in v.d.blocks):
             return False
         pos = v.pos * lane.length / v.d.length
@@ -711,6 +726,8 @@ class Engine:
         """Does the light, plus any traffic v must yield to, let it through?"""
         rl = link.road_link
         inter = rl.intersection
+        if inter.stop is not None:
+            return self._stop_sign(v, link, dist)
         if rl.give_way and not self._gap(v, link, dist):
             return False
         if rl.type != "turn_left" or not inter.phases:
@@ -720,13 +737,53 @@ class Engine:
         across = self._across(rl)
         # where a closure leaves one lane for every direction, left turns needn't stop first on the main green
         shared = link.start.moves and len(link.start.moves) > 1
-        if not (inter.is_green(rl) or across and (shared or self.right_on_red and self._stopped(v, link, dist))):
+        # during the main green: 0 flashing red (stop first, then yield), 1 no left turns, 2 flashing yellow (just yield)
+        timing = getattr(self, "left_timing", 0)
+        if not (inter.is_green(rl) or across and (shared or timing == 2 or timing == 0 and self.right_on_red and self._stopped(v, link, dist))):
             return False
         if not self._time_to_turn(v, link, dist):
             return False
         clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop, which takes trucks longer
         return not across or not any(
             self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+
+    @staticmethod
+    def _conflict(a, b):
+        """Do movements a and b (road links at one intersection) cross or join? A right turn only meets what turns into
+        the same road; from opposite sides, two going straight or two turning left pass each other."""
+        if a.start_road is b.start_road:
+            return False
+        if a.end_road is b.end_road:
+            return True
+        if "turn_right" in (a.type, b.type):
+            return False
+        return not (a.start_road.axis == b.start_road.axis and a.type == b.type)
+
+    def _stop_sign(self, v, link, dist):
+        """At a stop sign: stop at the line, then go in turn (all-way) or when the main street is clear (two-way).
+        On the main street at a two-way stop: go, but a left turn waits for a gap in oncoming traffic."""
+        rl, inter = link.road_link, link.road_link.intersection
+        if any(self._conflict(rl, ll.road_link) and u.pos < PAST * ll.length
+               for o in inter.road_links for ll in o.lane_links for u in self._occ.get(ll, ())):
+            return False  # someone's crossing in front, and isn't yet past v's way
+        stops = inter.stop == "all" or rl.start_road.axis == inter.stop
+        clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop
+        if not stops:
+            return rl.type != "turn_left" or not any(self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+        if not self._stopped(v, link, dist):
+            return False
+        if v.stop_since is None:
+            v.stop_since = self.time
+        for lane in {ll.start for o in inter.road_links for ll in o.lane_links}:  # whoever stopped first, and would cross v's way, goes first
+            u = (self._occ.get(lane) or [None])[-1]
+            if u and u is not v and u.stop_since is not None and u.plan and u.plan[0].road_link.intersection is inter \
+                    and (u.stop_since, u.num) < (v.stop_since, v.num) and self._conflict(rl, u.plan[0].road_link):
+                return False
+        if inter.stop == "all":
+            return True
+        # two-way: the main street must be clear far enough back for v to get across
+        return not any(self._coming(ll, clear) for o in inter.road_links if o.start_road.axis != inter.stop
+                       and self._conflict(rl, o) for ll in o.lane_links)
 
     def _gap(self, v, link, dist):
         """Is there a gap in the traffic link yields to (going round a roundabout) for v to join it?"""
@@ -977,6 +1034,7 @@ class Engine:
                 else:
                     self.crossings.append((self.time + dt, v.d.road.start))
                     v.ri += 1
+                    v.stop_since = None
                     v.plan = self._plan(v)
                     entered.append(v)
         self.time += dt
@@ -1020,7 +1078,7 @@ class Engine:
 
     def _shown(self):
         """Intersections drawn on the map."""
-        return [i for i in self.net.intersections.values() if not i.virtual and i.road_links]
+        return [i for i in self.net.intersections.values() if not i.virtual and not i.opening and i.road_links]
 
     def per_minute(self):
         """Vehicles per minute through each intersection on the map, over the last 5 minutes."""
@@ -1138,15 +1196,37 @@ class Engine:
                         sorted({ll.road_link.index for ll in lane.links if lane.allows(ll)})])
         return out
 
+    @staticmethod
+    def _full_width(lane):
+        """lane's points after the first, as far as it's full width."""
+        if not lane.taper:
+            return lane.poly.pts[1:]
+        s = lane.length - lane.taper
+        return [p for p, c in zip(lane.poly.pts[1:], lane.poly.cum[1:]) if c < s] + [lane.poly.at(s)[:2]]
+
+    @staticmethod
+    def _wedge(lane):
+        """The corners of the stretch where a merge lane narrows to nothing, along its left edge."""
+        x0, y0, a0 = lane.poly.at(lane.length - lane.taper)
+        x1, y1, a1 = lane.poly.at(lane.length)
+        h = lane.width / 2
+        return [(x0 - h * math.sin(a0), y0 + h * math.cos(a0)), (x0 + h * math.sin(a0), y0 - h * math.cos(a0)),
+                (x1 - h * math.sin(a1), y1 + h * math.cos(a1))]
+
     def replay_data(self):
         r = lambda pts: [round(c, 2) for p in pts for c in p]
         ctrl = self._controlled()
         return {
             "interval": self.interval,
             "lanes": [[l.width] + r(([l.poly.at(l.length - l.pocket - TAPER)[:2]] if l.pocket else l.poly.pts[:1])
-                                    + l.poly.pts[1:]) for l in self.net.lanes],
+                                    + self._full_width(l)) for l in self.net.lanes],
+            "tapers": [r(self._wedge(l)) for l in self.net.lanes if l.taper],
             "links": [r(l.poly.pts) for l in self.net.links],
             "intersections": [[*i.point, i.width] for i in self._shown()],
+            # gaps in a median: [x, y, half as long, east-west (0) or north-south (1), half as wide as the street]
+            "openings": [[*i.point, i.width, r.axis, r.median + sum(l.width for l in r.lanes if not l.pocket)]
+                         for i in self.net.intersections.values() if i.opening for r in [i.road_links[0].start_road]],
+            "roles": [[r for r in i.roles if r is not None] for i in self._shown()],
             "phases": [[sorted(p[1]) for p in i.phases] for i in ctrl],
             "signals": self.signals(),
             "frames": self.frames,

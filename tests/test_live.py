@@ -15,6 +15,8 @@ LIMIT, GREEN, LEFT = "roads.speed_limit_mph", "signals.through_green_seconds", "
 
 
 def engine(**values):
+    if "roads.lanes_per_direction" in values:  # these tests mean every street
+        values.setdefault("roads.lanes_north_south", values["roads.lanes_per_direction"])
     return LiveEngine(with_sliders(S.DEFAULTS, values))
 
 
