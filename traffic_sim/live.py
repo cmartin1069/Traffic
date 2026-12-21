@@ -14,9 +14,9 @@ from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import settings as S
-from .engine import RECENT, STOPPED, Engine, Vehicle
+from .engine import REACTION, RECENT, SLOWER, STOPPED, Engine, Vehicle
 from .generator import grid
-from .generator import highway
+from .generator import circle, highway, roundabout
 from .roadnet import RoadNet
 from .viewer import CANVAS
 
@@ -27,7 +27,7 @@ SLIDERS = [
     ("traffic", "right_lane_straight_percent", "Straight traffic using the right lane (3-4 lanes)", 0, 100, 1, "%", "Traffic"),
     ("signals", "through_green_seconds", "Green light", 10, 90, 1, " sec", "Traffic lights"),
     ("signals", "left_turn_green_seconds", "Left-turn arrow", 5, 40, 1, " sec", "Traffic lights"),
-    ("map", "layout", "Layout", 0, 1, 1, "", "Layout"),  # shown as a menu, not a slider
+    ("map", "layout", "Layout", 0, 3, 1, "", "Layout"),  # shown as a menu, not a slider
     ("highway", "vehicles_per_hour", "Vehicles per hour, coming on at each end", 0, 7000, 50, "", "Highway traffic"),
     ("highway", "ramp_vehicles_per_hour", "Vehicles per hour, each on-ramp", 0, 1500, 25, "", "Highway traffic"),
     ("highway", "exit_percent", "Traffic taking each off-ramp", 0, 50, 1, "%", "Highway traffic"),
@@ -37,6 +37,19 @@ SLIDERS = [
     ("highway", "interchanges", "Interchanges", 1, 4, 1, "", "Highway roads (restarts the traffic)"),
     ("highway", "interchange_spacing_feet", "Distance between interchanges", 3000, 10000, 100, " ft", "Highway roads (restarts the traffic)"),
     ("highway", "merge_lane_feet", "Merge lane after each on-ramp", 200, 2000, 50, " ft", "Highway roads (restarts the traffic)"),
+    ("roundabout", "vehicles_per_hour_per_entry", "Vehicles per hour, coming in on each road", 0, 1500, 25, "", "Roundabout traffic"),
+    ("roundabout", "speed_limit_mph", "Speed limit on the roads in", 20, 55, 1, " mph", "Roundabout traffic"),
+    ("roundabout", "legs", "Roads in and out", 3, 6, 1, "", "Roundabout roads (restarts the traffic)"),
+    ("roundabout", "lanes", "Lanes on each road in", 1, 3, 1, "", "Roundabout roads (restarts the traffic)"),
+    ("roundabout", "ring_lanes", "Lanes around the circle", 1, 2, 1, "", "Roundabout roads (restarts the traffic)"),
+    ("roundabout", "diameter_feet", "Circle, across", 100, 300, 5, " ft", "Roundabout roads (restarts the traffic)"),
+    ("roundabout", "road_length_feet", "Length of each road in", 300, 3000, 50, " ft", "Roundabout roads (restarts the traffic)"),
+    ("circle", "speed_limit_mph", "Speed limit", 20, 70, 1, " mph", "Circle drivers"),
+    ("circle", "driver_differences_percent", "How different drivers are", 0, 50, 1, "%", "Circle drivers"),
+    ("circle", "pedal_wobble_mph_per_sec", "Unsteady feet on the pedals", 0, 3, 0.1, " mph per sec", "Circle drivers"),
+    ("circle", "cars", "Cars", 1, 300, 1, "", "Circle (restarts the traffic)"),
+    ("circle", "lanes", "Lanes", 1, 4, 1, "", "Circle (restarts the traffic)"),
+    ("circle", "around_feet", "Distance round", 500, 5000, 50, " ft", "Circle (restarts the traffic)"),
     ("map", "yellow_at_stopped", "Yellow from", 1, 100, 1, " stopped", "Intersection colors"),
     ("map", "red_at_stopped", "Red from", 1, 100, 1, " stopped", "Intersection colors"),
     ("roads", "speed_limit_mph", "Speed limit", 20, 60, 1, " mph", "Driving"),
@@ -71,7 +84,9 @@ class LiveEngine(Engine):
     def __init__(self, cfg, seed=None):
         sim, rd = cfg["simulation"], cfg["roads"]
         super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
-                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False, highway=bool(cfg["map"]["layout"]))
+                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False, highway=cfg["map"]["layout"] in (1, 3))
+        self.layout = cfg["map"]["layout"]  # 0 grid, 1 highway, 2 roundabout, 3 circle; changing it means new roads, so a new engine
+        self.safe_entry = self.layout != 0  # (the grid's tests and timings predate this)
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
         self.wanted, self.barriers, self.turns = [], [], []
         self.dials = {}  # intersection, numbered as on the map -> seconds added to its [E-W green, E-W arrow, N-S green, N-S arrow]
@@ -79,10 +94,17 @@ class LiveEngine(Engine):
         self.trips = deque()  # (finish time, type, seconds) for recently finished vehicles
         self.speeds = deque()  # (time, total speed, vehicles, vehicles stopped) each second, for the 5-minute averages
         self.tune(cfg)
+        if self.layout == 3:
+            self._fill()
 
     def _roads(self, cfg, turns=()):
-        rd, sg, hw = cfg["roads"], cfg["signals"], cfg["highway"]
-        if cfg["map"]["layout"]:
+        rd, sg, hw, ra = cfg["roads"], cfg["signals"], cfg["highway"], cfg["roundabout"]
+        if cfg["map"]["layout"] == 3:
+            return circle(cfg["circle"]["lanes"], cfg["circle"]["around_feet"] * S.FT, 100.0)  # the limit is set in tune
+        if cfg["map"]["layout"] == 2:
+            return roundabout(ra["legs"], ra["diameter_feet"] * S.FT, ra["road_length_feet"] * S.FT, ra["speed_limit_mph"] * S.MPH,
+                              ra["lanes"], ra["ring_lanes"])
+        if cfg["map"]["layout"] == 1:
             return highway(hw["lanes_per_direction"], hw["interchanges"], hw["interchange_spacing_feet"] * S.FT,
                            hw["merge_lane_feet"] * S.FT, hw["speed_limit_mph"] * S.MPH, hw["ramp_speed_mph"] * S.MPH)
         return grid(rd["grid_rows"], rd["grid_cols"], rd["block_length_feet"] * S.FT, rd["lanes_per_direction"],
@@ -114,13 +136,17 @@ class LiveEngine(Engine):
     def _rate(self, entry):
         """Vehicles per second coming on at entry."""
         if not self.highway:
-            return self.cfg["traffic"]["vehicles_per_hour_per_entry"] / 3600
+            return self._section(self.cfg)["vehicles_per_hour_per_entry"] / 3600
         hw = self.cfg["highway"]
         return (hw["ramp_vehicles_per_hour"] if entry.id.startswith("ramp_") else hw["vehicles_per_hour"]) / 3600
 
     def _limit(self, cfg):
         """The speed limit, m/s."""
-        return (cfg["highway"] if cfg["map"]["layout"] else cfg["roads"])["speed_limit_mph"] * S.MPH
+        return self._section(cfg, "roads")["speed_limit_mph"] * S.MPH
+
+    def _section(self, cfg, grid="traffic"):
+        """The settings for the layout these roads were built as (on the grid: section grid)."""
+        return cfg[(grid, "highway", "roundabout", "circle")[self.layout]]
 
     def widen(self, turns):
         """Have left-turn lanes at exactly these intersections (numbered as on the map). True if that's a change.
@@ -177,12 +203,20 @@ class LiveEngine(Engine):
             self.right_lane.clear()
         limit, turn = self._limit(cfg), cfg["roads"]["turn_speed_mph"] * S.MPH
         for lane in self.net.lanes:
+            if lane.road.id.startswith("ring"):
+                continue  # round a roundabout: what the bend allows
+            if lane.road.id.startswith("circle"):
+                lane.bend = getattr(lane, "bend", lane.max_speed)
+                lane.max_speed = min(limit * 1.2, lane.bend)  # as on a highway, but no faster than the bend allows
+                continue
             # on a highway drivers pick their own speed around the limit (see below); none go 20% over it
             lane.max_speed = cfg["highway"]["ramp_speed_mph"] * S.MPH if lane.road.id.startswith("ramp_") else (
                 limit * 1.2 if self.highway else limit)
         for ll in self.net.links:
             turns = ll.road_link.type in ("turn_left", "turn_right")
             ll.max_speed = min(ll.start.max_speed, turn) if turns else min(ll.start.max_speed, ll.end.max_speed)
+            if ll.road_link.give_way:  # into a roundabout: no faster than the traffic going round
+                ll.max_speed = min(ll.max_speed, ll.end.max_speed)
         sg = cfg["signals"]
         base = [sg["through_green_seconds"], sg["left_turn_green_seconds"]] * 2
         for n, inter in enumerate(self._controlled()):  # same phase order as generator.grid
@@ -199,6 +233,8 @@ class LiveEngine(Engine):
             # on a highway: cars aim for the limit, trucks for 90% of it, each driver a little faster or slower
             top = limit * (0.9 if kind == "truck" else 1.0) if self.highway else p["maxSpeed"] * boost
             self.params[kind] = {**p, "maxSpeed": top}
+        if self.layout == 3:  # on the circle drivers are only human
+            self.wobble, self.sluggish = cfg["circle"]["pedal_wobble_mph_per_sec"] * S.MPH, True
         for v in [*self.vehicles.values(), *(v for q in self.pending.values() for v in q)]:
             self._adjust(v)
 
@@ -219,6 +255,46 @@ class LiveEngine(Engine):
         for k in ("usualPosAcc", "maxPosAcc", "headwayTime"):
             v.p[k] = p[k]
         v.p["maxSpeed"] = p["maxSpeed"] * v.pace
+        if getattr(v, "traits", None):  # on the circle: each driver above or below the usual, by up to the share set
+            spread = self.cfg["circle"]["driver_differences_percent"] / 100
+            f = {k: 1 + spread * u for k, u in v.traits.items()}
+            for k in ("usualPosAcc", "maxPosAcc", "usualNegAcc", "headwayTime", "minGap"):
+                v.p[k] = p[k] * f[k if k != "maxPosAcc" else "usualPosAcc"]
+            v.p["maxSpeed"] = p["maxSpeed"] * f["maxSpeed"]
+            v.react = REACTION[v.type] * f["react"]
+            v.slower = SLOWER * max(0.2, 1 + 1.6 * spread * v.traits["slower"])
+
+    def _fill(self):
+        """Spread the circle's cars evenly round its lanes, standing still: as many as fit."""
+        rng, lanes = self.arrivals, len(self.net.roads["circle0"].lanes)
+        roads = [self.net.roads[f"circle{i}"] for i in range(4)]
+        for k in range(lanes):
+            pieces = [(r.lanes[k], r.lanes[k].links[0].length) for r in roads]
+            around = sum(l.length + j for l, j in pieces)
+            cars = self.cfg["circle"]["cars"]
+            n = min(cars // lanes + (k < cars % lanes), int(around // 8))  # 8 m each at the most: a car and the gap behind it
+            for j in range(n):
+                s, q = j * around / n + 5.0, 0  # (front bumpers; the first car's back at the start)
+                while s >= pieces[q][0].length + pieces[q][1] and q < 3:
+                    s -= pieces[q][0].length + pieces[q][1]
+                    q += 1
+                lane = pieces[q][0]
+                v = Vehicle(f"live_{self._num}", self._num, self.params["car"], [roads[(q + m) % 4] for m in range(8)], self.time)
+                v.pace = 1.0
+                v.traits = {k: rng.uniform(-1, 1) for k in ("usualPosAcc", "usualNegAcc", "headwayTime", "minGap", "maxSpeed",
+                                                            "react", "slower")}
+                self._adjust(v)
+                self._num += 1
+                v.d, v.pos, v.speed = lane, min(s, lane.length), 0.0
+                v.plan = self._plan(v)
+                self.vehicles[v.id] = v
+        self._build_occ()
+
+    def _round_again(self):
+        """Keep the circle's cars going round: their routes never run out."""
+        for v in self.vehicles.values():
+            if v.ri >= 4:
+                v.route, v.ri = v.route[v.ri:] + v.route[v.ri - 4:v.ri], 0
 
     def next_step(self):
         tr = self.cfg["traffic"]
@@ -236,6 +312,8 @@ class LiveEngine(Engine):
                 self._num += 1
                 self.pending[entry.id].append(v)
                 t += rng.expovariate(rate)
+        if self.layout == 3:
+            self._round_again()
         super().next_step()
         speeds = [v.speed for v in self.vehicles.values()]
         self.speeds.append((self.time, sum(speeds), len(speeds), sum(s < STOPPED for s in speeds)))
@@ -257,7 +335,8 @@ class LiveEngine(Engine):
         seen = self.time >= RECENT and sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0; none until 5 minutes in
         speed = round(sum(s[1] for s in self.speeds) / seen, 2) if seen else None
         stopped = round(100 * sum(s[3] for s in self.speeds) / seen) if seen else None
-        demand = self.cfg["highway"]["vehicles_per_hour"] if self.highway else self.cfg["traffic"]["vehicles_per_hour_per_entry"]
+        demand = len(self.vehicles) if self.layout == 3 else self.cfg["highway"]["vehicles_per_hour"] if self.highway else \
+            self._section(self.cfg)["vehicles_per_hour_per_entry"]
         return super().frame() + [[queued, *avg, speed, demand, stopped]]
 
 
@@ -283,7 +362,7 @@ class Simulation:
         """The roads to draw, and the first two frames of traffic on them."""
         net = self.eng.replay_data()
         roads = {}  # for each lane: which road it's on, its place from the left (-1: added left-turn lane), lanes on that road
-        net["barriers"], net["turns"], net["highway"] = self.eng.barriers, self.eng.turns, self.eng.highway
+        net["barriers"], net["turns"], net["layout"] = self.eng.barriers, self.eng.turns, self.eng.layout
         net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.place, sum(not x.pocket for x in l.road.lanes)]
                             for l in self.eng.net.lanes]
         frames = [self.eng.frame()]
@@ -421,7 +500,7 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
 <div id="tip" hidden></div>
 <div id="ui">
   <h1>Live traffic</h1>
-  <div class="row"><label>Roads <select id="layout"><option value="0">City grid</option><option value="1">Highway with ramps</option></select></label></div>
+  <div class="row"><label>Roads <select id="layout"><option value="0">City grid</option><option value="1">Highway with ramps</option><option value="2">Roundabout</option><option value="3">Circle (traffic waves)</option></select></label></div>
   <div id="msg" role="alert" hidden></div>
   <div class="row"><button id="play">Pause</button>
     <label>Speed <select id="spd"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>30</option></select>x</label>
@@ -471,12 +550,12 @@ async function recount(){  // while paused, show what changing the lights does t
   try{const r=await post('/step',{sid:mine,n:0,values,barriers,turns,dials});
     if(mine===sid&&!playing&&r.lines)for(const A of q.slice(0,2))[A[6],A[7]]=r.lines}catch(e){lost()}}
 // --- which roads: the layout menu, and the sliders that go with each layout
-const LAYOUT=SL.find(s=>s.id==='map.layout'),onHighway=()=>+$('layout').value===1;
-const only=s=>s.id.startsWith('highway.')?1:/^(roads|signals|map)\.|per_entry|right_lane/.test(s.id)?0:-1;  // -1: both
-const demand=()=>SL.find(s=>s.id===(onHighway()?'highway.vehicles_per_hour':'traffic.vehicles_per_hour_per_entry'));
+const LAYOUT=SL.find(s=>s.id==='map.layout'),layout=()=>+$('layout').value;  // 0 grid, 1 highway, 2 roundabout
+const only=s=>s.id.startsWith('highway.')?1:s.id.startsWith('roundabout.')?2:s.id.startsWith('circle.')?3:s.id==='traffic.truck_percent'||s.id.startsWith('trucks.')?-2:/^(roads|signals|map)\.|per_entry|right_lane/.test(s.id)?0:-1;  // -1: all
+const demand=()=>SL.find(s=>s.id===['traffic.vehicles_per_hour_per_entry','highway.vehicles_per_hour','roundabout.vehicles_per_hour_per_entry','circle.cars'][layout()]);
 function showLayout(){
-  const hw=+onHighway();
-  for(const s of SL)if(s.el)s.el.hidden=only(s)>=0&&only(s)!==hw;
+  const hw=layout();
+  for(const s of SL)if(s.el)s.el.hidden=only(s)>=0&&only(s)!==hw||only(s)===-2&&hw===3;  // -2: not on the circle (cars only)
   for(const h of $('sliders').querySelectorAll('h2'))h.hidden=SL.every(s=>s.h!==h||s.el.hidden);
   $('turnlanes').hidden=!!hw;if(hw&&$('turnlane').checked)$('short').checked=true;
   $('demandname').textContent=demand().label}
@@ -547,7 +626,7 @@ function turnDial({n,k},v){
   dials={...dials,[n]:d};if(d.every(x=>!x))delete dials[n];recount()}
 function dialSpots(){  // [{n: intersection, k: which dial, x, y: where on the screen}], or none if there's no room to draw them
   const I=D.intersections,far=scale<3.5,out=[];
-  if(D.highway||!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
+  if(D.layout||!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
   I.forEach((p,n)=>{for(let k=0;k<4;k++)if(!(k%2)||D.phases[n].length>4)  // no arrow: no dial for it
     out.push({n,k,x:X(p[0]+p[2])+30+26*(k%2),y:Y(p[1]-p[2])+(far?54:30)+26*(k>>1)})});
   return out}
@@ -636,7 +715,7 @@ function chart(){
     g.fillStyle='#4ea1ff';g.textAlign='right';g.fillText(Math.round(most*f),left-4,y);
     g.fillStyle='#ffa53a';g.textAlign='left';g.fillText(Math.round(cars*f),right+4,y)}
   g.fillStyle='#8b919c';g.textBaseline='alphabetic';g.textAlign='left';g.fillText('0:00',left,h-2);
-  g.textAlign='right';g.fillText(fmt(T),right,h-2);g.textAlign='center';g.fillText('mph  ·  time  ·  veh/hr',(left+right)/2,h-2);
+  g.textAlign='right';g.fillText(fmt(T),right,h-2);g.textAlign='center';g.fillText('mph  ·  time  ·  '+(layout()===3?'cars':'veh/hr'),(left+right)/2,h-2);
   for(const [k,m,color] of [[2,cars,'#ffa53a'],[1,most,'#4ea1ff']]){
     g.strokeStyle=color;g.lineWidth=1.5;g.beginPath();
     let on=false;for(const p of hist)if(p[k]!==null){on?g.lineTo(px(p[0]),py(p[k],m)):g.moveTo(px(p[0]),py(p[k],m));on=true}

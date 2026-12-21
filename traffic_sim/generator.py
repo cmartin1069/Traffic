@@ -1,4 +1,5 @@
 """Build CityFlow-format grid road networks and random car/truck demand."""
+import math
 import random
 
 from .engine import CAR, TRUCK
@@ -178,3 +179,95 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
         last = road(f"{d}_{interchanges}a", prev, end, [at(px), at(length)], lanes, speed)
         link(prev, "go_straight", prev_road, last, straight)
     return {"intersections": list(nodes.values()), "roads": roads}
+
+
+def roundabout(legs=4, diameter=42.7, approach=305.0, speed=13.41, lanes=1, ring_lanes=1):
+    """A roundabout, counterclockwise, with legs roads in and out, evenly spaced from due east.
+
+    diameter: across the circle, to its outside edge. Each leg is a two-way road, approach metres long, lanes lanes in
+    (and as many out as that or the circle has, whichever is more). The circle has ring_lanes lanes (lane 0 inside).
+    As a US two-lane roundabout is marked: the right lane in joins the outside lane, which must leave at the next exit;
+    other lanes in join the inside lane, which may leave at any exit. Lanes in beyond the circle's end before it.
+    At each leg, going round: the exit leaves the circle (node rdiverge{i}), then the entry joins it (node rmerge{i}),
+    and those entering yield to traffic already on the circle. Road ids: in{i}, out{i}, ring{i}a (exit to entry),
+    ring{i}b (entry to the next leg's exit).
+    """
+    w = 4.0
+    outs = max(lanes, ring_lanes)
+    side = 5.0 + w * outs / 2  # m round the circle each side of a leg, to where its exit leaves and its entry joins
+    # middle of the outside lane; big enough to fit the legs round it, and the inside lane not too tight
+    rc = max(diameter / 2 - 3, 2 * legs * side / math.pi, 10 + w * (ring_lanes - 1))
+    gap = min(side / rc, math.pi / (2 * legs))  # (radians)
+    edge = rc - w * (ring_lanes - 0.5)  # inside edge of the circle's lanes
+    tops = [math.sqrt(3.0 * (edge + w * (k + 0.5))) for k in range(ring_lanes)]  # what each bend allows: ~3 m/s^2 sideways
+    nodes, roads = {}, []
+
+    def node(id, angle, r, virtual=False):
+        nodes[id] = {"id": id, "point": {"x": r * math.cos(angle), "y": r * math.sin(angle)}, "width": 0 if virtual else 3.0,
+                     "roads": [], "roadLinks": [], "trafficLight": {"lightphases": []}, "virtual": virtual}
+        return id
+
+    def road(id, a, b, pts, tops, keep=False):
+        roads.append({"id": id, "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a,
+                      "endIntersection": b, "lanes": [{"width": w, "maxSpeed": t} for t in tops], "keepLanes": keep})
+        nodes[a]["roads"].append(id)
+        nodes[b]["roads"].append(id)
+        return id
+
+    def arc(a0, a1):  # the circle's road line, its inside edge (its lanes are to the right of travel, outwards)
+        n = max(2, int((a1 - a0) * rc / 2) + 1)
+        return [(edge * math.cos(a0 + (a1 - a0) * k / n), edge * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+
+    def link(at, kind, a, b, pairs, give_way=False):
+        nodes[at]["roadLinks"].append({"type": kind, "startRoad": a, "endRoad": b, "yield": give_way, "laneLinks": [
+            {"startLaneIndex": s, "endLaneIndex": e, "points": []} for s, e in pairs]})
+
+    last = ring_lanes - 1  # entries: the right lane in joins the outside lane, the next one the inside lane
+    ins = [(0, k) for k in sorted({0, last})] if lanes == 1 else [(lanes - 1, last)] + ([(lanes - 2, 0)] if last else [])
+
+    step = 2 * math.pi / legs
+    near, far = rc + 2.0, rc + 2.0 + approach  # where the legs start and end, from the middle (less 3 m, for the join)
+    for i in range(legs):
+        t = i * step
+        node(f"end{i}", t, far, virtual=True)
+        node(f"rdiverge{i}", t - gap, rc)
+        node(f"rmerge{i}", t + gap, rc)
+        ray = lambda r: (r * math.cos(t), r * math.sin(t))
+        road(f"in{i}", f"end{i}", f"rmerge{i}", [ray(far), ray(near)], [speed] * lanes)
+        road(f"out{i}", f"rdiverge{i}", f"end{i}", [ray(near), ray(far)], [speed] * outs)
+    for i in range(legs):
+        t, nxt = i * step, (i + 1) % legs
+        road(f"ring{i}a", f"rdiverge{i}", f"rmerge{i}", arc(t - gap, t + gap), tops, keep=True)
+        road(f"ring{i}b", f"rmerge{i}", f"rdiverge{nxt}", arc(t + gap, t + step - gap), tops, keep=True)
+    for i in range(legs):
+        prev = f"ring{(i - 1) % legs}b"
+        link(f"rdiverge{i}", "go_straight", prev, f"ring{i}a", [(0, 0)])  # only the inside lane goes on past an exit
+        link(f"rdiverge{i}", "turn_right", prev, f"out{i}", [(k, outs - ring_lanes + k) for k in range(ring_lanes)])
+        link(f"rmerge{i}", "go_straight", f"ring{i}a", f"ring{i}b", [(0, 0)])
+        link(f"rmerge{i}", "turn_right", f"in{i}", f"ring{i}b", ins, give_way=True)
+    return {"intersections": list(nodes.values()), "roads": roads}
+
+
+def circle(lanes=1, around=610.0, speed=13.41):
+    """A plain circle with no way on or off, for watching traffic jams start with no cause but the drivers.
+
+    around: metres round the inside lane. lanes: 1-4, lane 0 inside. Drivers go counterclockwise, each lane no faster than its
+    bend allows (about 3 m/s^2 of sideways pull) or speed. Four quarter-circle roads, circle0..circle3, joined end to end.
+    """
+    w, quarters = 4.0, 4
+    r0 = around / (2 * math.pi) - w / 2  # inside edge
+    nodes, roads = [], []
+    for i in range(quarters):
+        t = 2 * math.pi * i / quarters
+        nodes.append({"id": f"cnode{i}", "point": {"x": r0 * math.cos(t), "y": r0 * math.sin(t)}, "width": 1.0,
+                      "roads": [f"circle{(i - 1) % quarters}", f"circle{i}"], "trafficLight": {"lightphases": []},
+                      "roadLinks": [{"type": "go_straight", "startRoad": f"circle{(i - 1) % quarters}", "endRoad": f"circle{i}",
+                                     "laneLinks": [{"startLaneIndex": k, "endLaneIndex": k, "points": []} for k in range(lanes)]}]})
+        a0, a1 = t, t + 2 * math.pi / quarters
+        n = int(r0 * (a1 - a0) / 2) + 1
+        roads.append({"id": f"circle{i}", "startIntersection": f"cnode{i}", "endIntersection": f"cnode{(i + 1) % quarters}",
+                      "points": [{"x": r0 * math.cos(a0 + (a1 - a0) * k / n), "y": r0 * math.sin(a0 + (a1 - a0) * k / n)}
+                                 for k in range(n + 1)],
+                      "lanes": [{"width": w, "maxSpeed": min(speed, math.sqrt(3.0 * (r0 + w * (k + 0.5))))} for k in range(lanes)],
+                      "seamless": True})  # changing lanes is fine right up to where one quarter meets the next
+    return {"intersections": nodes, "roads": roads}

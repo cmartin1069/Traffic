@@ -77,6 +77,7 @@ class RoadLink:
         self.lane_links = []
         self.oncoming = []  # for a left turn: the movements coming the other way that it crosses
         self.crossed_by = []  # for those: the left turn
+        self.give_way = []  # the movements it yields to, joining the same road (entering a roundabout: those going round)
 
 
 class Road:
@@ -119,6 +120,8 @@ class RoadNet:
             s, e = self.intersections[d["startIntersection"]], self.intersections[d["endIntersection"]]
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
+            road.keep = d.get("keepLanes", False)  # no changing lanes on it (round a roundabout)
+            road.seamless = d.get("seamless", False)  # lane changes allowed right up to its end (it just runs on)
             acc = 0.0
             wide = d.get("widen")  # [metres at the start, metres at the end] widened for left-turn lanes
             for i, ld in enumerate(d["lanes"]):
@@ -145,6 +148,7 @@ class RoadNet:
             inter = self.intersections[d["id"]]
             for k, rd in enumerate(d.get("roadLinks", [])):
                 rl = RoadLink(k, rd["type"], self.roads[rd["startRoad"]], self.roads[rd["endRoad"]], inter)
+                rl.yields = rd.get("yield", False)
                 for ld in rd.get("laneLinks", []):
                     ll = LaneLink(rl, rl.start_road.lanes[ld["startLaneIndex"]], rl.end_road.lanes[ld["endLaneIndex"]], turn_speed)
                     ll.start.links.append(ll)
@@ -154,6 +158,8 @@ class RoadNet:
                 inter.road_links.append(rl)
                 self.next_roads[rl.start_road.id][rl.end_road.id] = rl
             for rl in inter.road_links:
+                if rl.yields:
+                    rl.give_way = [o for o in inter.road_links if o is not rl and o.end_road is rl.end_road]
                 if rl.type == "turn_left":  # whoever turns right into the same road comes from straight across
                     other = [o.start_road for o in inter.road_links if o.type == "turn_right" and o.end_road is rl.end_road]
                     rl.oncoming = [o for o in inter.road_links if o.start_road in other and o.type != "turn_left"]

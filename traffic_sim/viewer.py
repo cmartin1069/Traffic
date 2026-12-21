@@ -41,8 +41,9 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
   ctx.lineCap='butt';ctx.lineJoin='round';
   ctx.fillStyle='#2a2f37';
-  for(const p of D.highway?[]:D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  for(const p of D.layout?[]:D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
   for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
+  if(D.layout)for(const l of D.links){ctx.lineWidth=4*scale;path(l,0);ctx.stroke()}  // no intersection boxes: pave the joins
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
@@ -79,7 +80,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     if(greens)put(greens.toFixed(1),greens>1?'#ff6369':'#6fb7ff',far?11:Math.min(13,2.6*scale),far?-26:4*scale+18)});
   ctx.textBaseline='alphabetic';ctx.textAlign='left';
   const [yellow,red]=D.colors||[10,25];
-  if(!D.highway)D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
+  if(!D.layout)D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
     const x=X(p[0]+p[2])+(far?42:4),y=Y(p[1]+p[2])-5,stopped=A[5][n],color=stopped>=red?'#ff6369':stopped>=yellow?'#ffd60a':'#3dd68c';
     for(const [num,unit,c,up] of [[A[4][n],' veh/min','#e4e6ea',17],[stopped,' stopped',color,0]]){
       let at=x;

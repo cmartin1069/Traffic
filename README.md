@@ -79,6 +79,46 @@ interchanges, the distance between them and the merge-lane length. Barriers work
 - Shortcuts for now: the ramps begin and end in the open (no cross street or ramp lights), there's no separate
   slowing lane before an off-ramp, and the merge lane just ends rather than narrowing.
 
+#### Roundabout
+
+Pick **Roundabout** in the Roads menu. It's a roundabout, counterclockwise, with 3 to 6 two-way roads in and
+out, evenly spaced. Its sliders set the traffic coming in on each road, the speed limit on the roads in, and (restarting
+the traffic) how many roads, lanes on the roads in (1 to 3), lanes around the circle (1 or 2), the circle's size and
+the roads' length. Each vehicle leaves by any other road, at random.
+
+- Drivers ease off well before the circle, to about 10 mph at the yield line, and go only if the next car coming round
+  will get there long enough after them. They let any car that will get there just before them go first.
+- Drivers going round keep to what the bend allows: about 16 mph on a 140 ft circle.
+- With no one else coming, a road in lets in about 1,100 cars an hour, close to what US traffic engineers expect.
+  When the circle is busy it lets in 15 to 20% fewer than their figure.
+- With two lanes round, it's marked as US two-lane roundabouts are: the right lane in joins the outside lane, which
+  must leave at the next exit; the left lane in joins the inside lane, which can leave at any exit. Drivers pick their
+  lane on the way in; a few can't get over in time and take the next exit instead. Lanes in beyond what the circle
+  takes end before it, and the roads out have as many lanes as the circle. With no one else coming, two lanes in let
+  in about 2,080 an hour (US engineers expect about 2,260).
+- Cars come on at the map's edge only where there's a safe gap behind the one ahead.
+- Shortcuts for now: no pedestrians, no U-turns, and drivers waiting to come in can tell which cars on
+  the circle are about to leave (real drivers often can't). Barriers can't be placed on any of the roundabout's
+  roads yet.
+
+#### Circle (traffic waves)
+
+Pick **Circle (traffic waves)** in the Roads menu: a plain loop, 1 to 4 lanes, with no way on or off. Pick how many cars
+(they start evenly spaced, standing still) and watch jams start for no outside reason, as in the 2008 experiment where
+22 drivers on a 230 m circle formed a stop-and-go wave on their own.
+
+- Each driver's acceleration, braking, following distance, top speed, reaction time and eagerness to change lanes are
+  set at random, up to "How different drivers are" above or below the usual (default 30%).
+- Drivers react a moment late while moving, not just when pulling away from a stop, and their feet aren't steady on
+  the pedals ("Unsteady feet on the pedals", default 1 mph per second).
+- With more than one lane, a driver held up moves one lane to the left (inwards) to pass if that lane is
+  moving faster; half of drivers move back out afterwards.
+- What we found: drivers who react instantly never jam, however different they are. With the delay, 35 identical
+  drivers on 2,000 ft circle smoothly at about 15 mph; with the default differences they form waves that bring
+  cars to a stop. More cars make waves even with identical drivers.
+- Shortcuts: cars only; the circle is drawn as four joined quarters; the speed limit is capped by what each lane's bend
+  allows.
+
 ### Tweak the parameters
 
 Open **`settings.json`** in Notepad (Windows) or TextEdit (Mac), change numbers, save, then run:

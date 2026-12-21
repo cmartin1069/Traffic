@@ -50,9 +50,37 @@ DEFAULTS = {
         "ramp_vehicles_per_hour": 600,
         "exit_percent": 15,
     },
+    "roundabout": {
+        "_notes": "The roundabout layout on the live page: counterclockwise, legs roads in, evenly spaced, each with lanes lanes in. "
+                  "ring_lanes lanes round the circle, marked as in the US: the right lane in joins the outside lane, "
+                  "which leaves at the next exit. Lanes in beyond what the circle takes end before it. "
+                  "diameter_feet is across the circle to its outside edge (made bigger if the legs won't fit round it). "
+                  "Drivers going round keep to what the bend allows. vehicles_per_hour_per_entry come in on each road; "
+                  "each goes out on any other road, at random.",
+        "legs": 4,
+        "lanes": 1,
+        "ring_lanes": 1,
+        "diameter_feet": 140,
+        "road_length_feet": 1000,
+        "speed_limit_mph": 30,
+        "vehicles_per_hour_per_entry": 300,
+    },
+    "circle": {
+        "_notes": "The circle layout on the live page: a plain loop with no way on or off, for watching traffic jams start "
+                  "with no cause but the drivers. cars are spread evenly round it, standing still, at the start (as many as fit). "
+                  "around_feet is round the inside lane. driver_differences_percent: each driver's acceleration, braking, "
+                  "following distance, top speed, reaction time and eagerness to change lanes are this much above or below "
+                  "the usual, at random. pedal_wobble_mph_per_sec: how unsteady drivers' feet are.",
+        "cars": 35,
+        "lanes": 1,
+        "around_feet": 2000,
+        "speed_limit_mph": 30,
+        "driver_differences_percent": 30,
+        "pedal_wobble_mph_per_sec": 1.0,
+    },
     "map": {
         "_notes": "Color of an intersection's stopped-vehicle count: yellow or red from this many up, otherwise green. "
-                  "layout (live page): 0 = city grid, 1 = highway with ramps.",
+                  "layout (live page): 0 = city grid, 1 = highway with ramps, 2 = roundabout, 3 = circle.",
         "layout": 0,
         "yellow_at_stopped": 10,
         "red_at_stopped": 25,

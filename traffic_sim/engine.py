@@ -45,6 +45,11 @@ KEEPS_RIGHT = 0.5  # share of car drivers who move back right once the way is cl
 ROOM_FOR_RAMP = 0.5  # share of drivers in the right lane who move left to make room for traffic coming up an on-ramp
 EXIT_PREP = 1600.0  # m (about a mile); drivers taking an off-ramp head for the right lane from this far before it
 HIGHWAY_HELP = 500.0  # m; on a highway, MERGE_HELP is this far
+# roundabouts
+GAP_BEFORE = 2.0  # s; a driver entering lets anyone going round who'd reach the join less than this before it go first...
+GAP_AFTER = 1.0  # s; ...and goes only if the next one gets there at least this long after it, plus however long its own length takes
+LOOKING = 4.5  # m/s (10 mph); drivers come up to the yield line no faster than this, looking for a gap...
+EASE_IN = 0.2  # ...slowing down for it at this share of their normal braking, from well back
 
 
 def vehicle_type(params):
@@ -67,6 +72,8 @@ class Vehicle:
         self.stopped_for = None  # link v has stopped at a red light for
         self.habits = None  # on a highway: (moves back right after passing, moves over for on-ramp traffic)
         self.queued = None  # lane v has had to stop on: it's in that lane's line until it leaves the lane
+        self.slower = SLOWER  # on a highway: how far below the speed it wants it'll be held before it pulls out to pass
+        self.last_acc = None  # what it was doing a moment ago (for Engine.sluggish)
 
 
 class Engine:
@@ -99,7 +106,10 @@ class Engine:
         self.right_straight = right_straight  # share of straight-ahead traffic using the right lane; None = whatever happens
         self.reroute = reroute  # may drivers go another way when the line for their turn is long?
         self.reactions = reactions  # do drivers take a moment to react to lights?
-        self.highway = highway  # do drivers pass slower vehicles, and keep a safe gap from the start?
+        self.highway = highway  # do drivers pass slower vehicles?
+        self.wobble = 0.0  # m/s^2; how unsteady drivers' feet are on the pedals (spread of a random push each second)
+        self.sluggish = False  # do drivers react a moment late to what's ahead, not just when moving off from a stop?
+        self.safe_entry = highway  # do those coming onto the map wait for a safe gap behind the one ahead?
         self.record = record
         self.reset()
 
@@ -192,6 +202,9 @@ class Engine:
             return True
         if v.route[k + 1] not in lane.exits:
             return False
+        nr = v.route[k + 1]
+        if nr.keep and not any(self._suits(ll.end, v, k + 1) for ll in lane.links if ll.end.road is nr and lane.allows(ll)):
+            return False  # no changing lanes on the next road, so this lane must lead to one that suits the turn after
         side = v.side.get(k)
         return side is None or (lane is lane.road.open[-1]) == side
 
@@ -223,7 +236,7 @@ class Engine:
         if not occ:
             return True
         need = v.p["minGap"] + 1.0
-        if self.highway:  # room to come on at the speed of the one ahead, a safe gap behind it
+        if self.safe_entry:  # room to come on at the speed of the one ahead, a safe gap behind it
             need = max(need, v.p["minGap"] + v.p["headwayTime"] * min(v.p["maxSpeed"], lane.max_speed, occ[0].speed))
         return occ[0].pos - occ[0].length >= need
 
@@ -233,7 +246,7 @@ class Engine:
             return []
         nr = v.route[v.ri + 1]
         self._share_right_lane(v, v.ri + 1)
-        opts = [ll for ll in v.d.links if ll.end.road is nr and v.d.allows(ll)]
+        opts = [ll for ll in v.d.links if ll.end.road is nr and v.d.allows(ll) and (not nr.keep or self._suits(ll.end, v, v.ri + 1))]
         if not opts:
             return []
         ll = min(opts, key=lambda ll: self._lane_cost(ll.end, v, v.ri + 1))
@@ -306,7 +319,16 @@ class Engine:
     def _miss(self, v):
         """v couldn't get into the lane for its turn: take a turn this lane allows and re-route."""
         best = None
-        for nr in sorted(v.d.exits, key=lambda r: r.id):
+        exits = v.d.exits
+        if v.ri + 1 < len(v.route) and v.route[v.ri + 1].keep:  # no changing lanes ahead: leave where this lane first can
+            lane, way = v.d, []
+            while len(way) < 50 and lane.links:
+                lane = min((ll.end for ll in lane.links if lane.allows(ll)), key=lambda l: l.road.keep)
+                way.append(lane.road)
+                if not lane.road.keep:
+                    break
+            exits = {way[-1]} if way else exits
+        for nr in sorted(exits, key=lambda r: r.id):
             try:
                 path = [nr.id] if nr is v.route[-1] else self._shortest(nr.id, v.route[-1].id)
                 rank = (0, len(path))
@@ -315,6 +337,8 @@ class Engine:
             if best is None or rank < best[0]:
                 best = (rank, path)
         if best:
+            if exits is not v.d.exits:  # the roads round to it
+                best = (best[0], [r.id for r in way[:-1]] + best[1])
             v.route = v.route[:v.ri + 1] + [self.net.roads[r] for r in best[1]]
             v.side = {}
             v.plan, v.stuck = self._plan(v), 0.0
@@ -332,6 +356,8 @@ class Engine:
             lane.blocks, lane.moves, lane.road.open = lane.own_blocks(), None, lane.road.lanes
         accepted = []
         for lane, start in barriers:
+            if any(rl.start_road.keep or rl.end_road.keep for n in (lane.road.start, lane.road.end) for rl in n.road_links):
+                continue  # ponytail: none on a roundabout's roads yet (no changing lanes round it to get past one)
             if start is None:
                 a, b = min(RUN_IN, lane.length / 2), lane.length
             else:
@@ -477,7 +503,7 @@ class Engine:
             if lst and lst[-1].plan and not self._room(lst[-1].plan[-1], lst[-1]):
                 v = lst[-1]  # exit lane is full: use another if one has room
                 for ll in v.d.links:
-                    if ll.end.road is v.route[v.ri + 1] and v.d.allows(ll) and self._room(ll.end, v):
+                    if ll.end.road is v.route[v.ri + 1] and v.d.allows(ll) and self._room(ll.end, v) and self._suits(ll.end, v, v.ri + 1):
                         v.plan = [ll, ll.end]
                         break
 
@@ -500,7 +526,7 @@ class Engine:
             return right
         far = 30 + 3 * v.speed
         slow = ahead(lane, far)
-        if left and slow < want - SLOWER and ahead(left, far) > slow + SLOWER:
+        if left and slow < want - v.slower and ahead(left, far) > slow + v.slower:
             return left
         if right and v.habits[0] and slow >= want - SLOWER and ahead(right, 2 * far) >= want - SLOWER:
             return right
@@ -532,8 +558,10 @@ class Engine:
         """Move v sideways into lane if there's a safe gap and it's far enough from an intersection.
 
         The gap is safe if neither v nor the one behind it has to brake harder than care x its usual braking."""
+        if v.d.road.keep:
+            return False
         ends = not v.d.links  # a merge lane: no way on but to move over, right to its end
-        if (v.d.length - v.pos <= self._lane_by(v.d) and not ends or v.pos < min(LANE_BY, v.d.length / 4)) and not any(
+        if not v.d.road.seamless and (v.d.length - v.pos <= self._lane_by(v.d) and not ends or v.pos < min(LANE_BY, v.d.length / 4)) and not any(
                 b > v.pos and a - v.pos <= MERGE_AT for a, b in v.d.blocks):
             return False
         pos = v.pos * lane.length / v.d.length
@@ -589,7 +617,7 @@ class Engine:
 
     def _lane_by(self, lane):
         """How far before the intersection lane changes end, so a driver must be in the lane for its turn."""
-        return min(LANE_BY, lane.length / 2, (lane.road.lanes[0].pocket or math.inf) / 2)
+        return 0.0 if lane.road.seamless else min(LANE_BY, lane.length / 2, (lane.road.lanes[0].pocket or math.inf) / 2)
 
     def _stop_gap(self, v):
         """Distance to the next barrier, or to the end of a lane that doesn't allow v's turn; None if clear."""
@@ -633,7 +661,7 @@ class Engine:
                 if last:
                     gap = last.pos - last.length
                     v.speed = min(v.speed, last.speed + gap / 4)
-                    if self.highway:  # come on no faster than the one ahead, unless it's well ahead
+                    if self.safe_entry:  # come on no faster than the one ahead, unless it's well ahead
                         v.speed = min(v.speed, last.speed + max(0.0, gap - v.p["minGap"] - v.p["headwayTime"] * last.speed) / 10)
                 v.plan = self._plan(v)
                 stop = self._stop_gap(v)
@@ -683,6 +711,8 @@ class Engine:
         """Does the light, plus any traffic v must yield to, let it through?"""
         rl = link.road_link
         inter = rl.intersection
+        if rl.give_way and not self._gap(v, link, dist):
+            return False
         if rl.type != "turn_left" or not inter.phases:
             if not inter.is_green(rl) and not self._slow_to_see_yellow(v, rl, dist):
                 return self._right_on_red(v, link, dist)
@@ -697,6 +727,38 @@ class Engine:
         clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop, which takes trucks longer
         return not across or not any(
             self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+
+    def _gap(self, v, link, dist):
+        """Is there a gap in the traffic link yields to (going round a roundabout) for v to join it?"""
+        top = link.end.max_speed
+        mine = self._turn_secs(v.p, v.speed, dist, link) + (self._reaction(v) if self.reactions and v.speed < 1.0 else 0.0)
+        until = mine + GAP_AFTER + v.length / top
+        road = link.end.road
+        todo = [(ll, 0.0) for o in link.road_link.give_way for ll in o.lane_links]  # (lane or link, metres from its end to the join)
+        seen = set()
+        while todo:
+            d, behind = todo.pop()
+            if d in seen or behind > top * until + 10:
+                continue
+            seen.add(d)
+            for u in self._occ.get(d, ()):
+                far = behind + d.length - u.pos
+                if road in u.route[u.ri:u.ri + 4] and mine - GAP_BEFORE < self._secs_to(u, far, top) < until:
+                    return False
+            if not d.is_link:
+                todo += [(ll, behind + d.length) for ll in d.in_links]
+            elif not d.road_link.give_way:  # those waiting to come in at the last entry yield too
+                todo.append((d.start, behind + d.length))
+        return True
+
+    @staticmethod
+    def _secs_to(u, far, top):
+        """Seconds for u to go far metres, speeding up to top if it's slower."""
+        speed, acc = u.speed, u.p["usualPosAcc"]
+        if speed >= top:
+            return far / max(speed, 0.1)
+        run = (top ** 2 - speed ** 2) / (2 * acc)
+        return (math.sqrt(speed ** 2 + 2 * acc * far) - speed) / acc if far < run else (top - speed) / acc + (far - run) / top
 
     def _reaction(self, v):
         """v's driver's usual reaction time."""
@@ -806,6 +868,8 @@ class Engine:
         for ll in lane.in_links:
             for u in self._occ.get(ll, ()):
                 need += u.length + u.p["minGap"]
+        if not lane.road.end.phases:  # no light to get stuck under: a short stretch (round a roundabout) needn't fit all of v
+            need = min(need, lane.length)
         return (tail.pos - tail.length if tail else lane.length) >= need
 
     def _accel(self, v, lst, i):
@@ -814,8 +878,11 @@ class Engine:
         if v.speed_cap is not None:
             v0 = min(v0, v.speed_cap)
         dist = v.d.length - v.pos
-        for nd in v.plan:  # slow down ahead of turns
-            v0 = min(v0, math.sqrt(nd.max_speed ** 2 + 2 * p["usualNegAcc"] * max(dist, 0.0)))
+        for nd in v.plan:  # slow down ahead of turns, and gently, from farther back, to look for a gap coming up to a roundabout
+            if nd.is_link and nd.road_link.give_way:
+                v0 = min(v0, math.sqrt(min(nd.max_speed, LOOKING) ** 2 + 2 * EASE_IN * p["usualNegAcc"] * max(dist, 0.0)))
+            else:
+                v0 = min(v0, math.sqrt(nd.max_speed ** 2 + 2 * p["usualNegAcc"] * max(dist, 0.0)))
             dist += nd.length
         ahead = [self._leader(v, lst, i), (self._stop_gap(v), 0.0)]
         ahead = [x for x in ahead if x[0] is not None]
@@ -848,6 +915,18 @@ class Engine:
         s_star = p["minGap"] + max(0.0, s * p["headwayTime"] + s * (s - lead_speed) / (2 * math.sqrt(a * b)))
         return a * (1 - (s / max(v0, 0.1)) ** 4) - a * (s_star / max(gap, 0.1)) ** 2
 
+    def _human(self, v, acc):
+        """Make v's acceleration less than perfect: it acts partly on what it saw a moment ago (more so the slower it is
+        to react), and its foot isn't steady on the pedal."""
+        if self.sluggish:
+            was, v.last_acc = v.last_acc, acc
+            if was is not None:
+                late = min(1.0, self._reaction(v) / (4 * self.interval))  # a 1 s reaction: a quarter of last second's
+                acc = late * was + (1 - late) * acc
+        if self.wobble and v.speed > 1.0:
+            acc += self.moods.gauss(0.0, self.wobble)
+        return max(-v.p["maxNegAcc"], min(v.p["maxPosAcc"], acc))
+
     def _build_occ(self):
         occ = defaultdict(list)
         for v in self.vehicles.values():
@@ -871,6 +950,8 @@ class Engine:
                         self._reconsider(v, v.ri, v.pos)
         self._change_lanes()
         updates = [(v, *self._accel(v, lst, i)) for lst in self._occ.values() for i, v in enumerate(lst)]
+        if self.wobble or self.sluggish:
+            updates = [(v, self._human(v, acc), gap) for v, acc, gap in updates]
         entered = []  # vehicles starting a new block
         for v, acc, gap in updates:
             ns = max(0.0, v.speed + acc * dt)
