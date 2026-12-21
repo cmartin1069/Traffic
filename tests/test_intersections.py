@@ -90,6 +90,21 @@ class LiveChanges(unittest.TestCase):
         self.assertEqual(over, 0)
         self.assertEqual(e.frame()[-1][0], 0)  # no one stuck waiting to come on
 
+    def test_bans_flipped_while_running(self):
+        """Mid-turn drivers, and quickest ways remembered from before, must not keep a banned turn ahead (froze the page)."""
+        import random
+        for med, seed in ((0, 0), (3, 4)):
+            rnd, bans = random.Random(seed), {}
+            e = LiveEngine(with_sliders(S.DEFAULTS, {"roads.medians": med}), seed=seed)
+            for t in range(1, 160):
+                if t % 15 == 0:
+                    bans[rnd.randrange(9)] = rnd.choice([0, 1, 2, 3])
+                    bans = {n: k for n, k in bans.items() if k}
+                    e.widen([], {}, dict(bans))
+                e.next_step()
+                for v in e.vehicles.values():
+                    self.assertTrue(all(b.id in e.net.next_roads[a.id] for a, b in zip(v.route[v.ri:], v.route[v.ri + 1:])))
+
     def test_left_arrow_first(self):
         e = LiveEngine(with_sliders(S.DEFAULTS, {"signals.left_turn_timing": 1}), seed=1)
         self.assertEqual(e._shown()[0].roles[:3], [1, None, 0])  # arrow, yellow, then the green

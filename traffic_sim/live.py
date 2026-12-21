@@ -141,6 +141,16 @@ class LiveEngine(Engine):
         *ramps, last = self.ahead[entry.id]  # each off-ramp it passes, then the far end of the highway
         return next((x for x in ramps if self.arrivals.random() < share), last)
 
+    def _route_to(self, start, goal):
+        """Roads from start to goal; if banned left turns cut goal off, to the reachable exit nearest it."""
+        gx, gy = goal.end.point
+        for x in [goal, *sorted(self.exits, key=lambda x: (x.end.point[0] - gx) ** 2 + (x.end.point[1] - gy) ** 2)]:
+            try:
+                return self._resolve([start.id, x.id])
+            except ValueError:
+                continue
+        return [start]  # ponytail: nowhere left to go, so it leaves at the end of this road
+
     def _rate(self, entry):
         """Vehicles per second coming on at entry."""
         if not self.highway:
@@ -173,6 +183,7 @@ class LiveEngine(Engine):
         self.net = net = RoadNet(self._roads(self.cfg, {shown[n].id for n in turns}, {shown[n].id: STOP_KINDS[k] for n, k in stops.items()},
                                              {shown[n].id: NO_LEFT[k] for n, k in bans.items()}), self.net.turn_speed)
         self._edges()
+        self._hops, self._ways, self._queues = {}, {}, {}  # quickest ways worked out on the old roads
         inters = net.intersections
         for i in old.intersections.values():
             new = inters[i.id]
@@ -192,7 +203,8 @@ class LiveEngine(Engine):
                 v.ri += 1  # (in the middle of a turn just banned)
             k = v.ri if v.d else 0
             if any(b.id not in net.next_roads[a.id] for a, b in zip(v.route[k:], v.route[k + 1:])):  # a turn ahead is banned
-                v.route = v.route[:k] + self._resolve([v.route[k].id, v.route[-1].id])
+                s = k + 1 if v.d and moved(v.d).is_link else k  # mid-turn, it's already headed into the next road
+                v.route = v.route[:s] + self._route_to(v.route[s], v.route[-1])
                 v.side = {}
             v.plan, v.gave, v.stopped_for = [], None, None
             if v.d:
@@ -341,7 +353,7 @@ class LiveEngine(Engine):
             while t < self.interval:
                 kind = "truck" if rng.random() * 100 < tr["truck_percent"] else "car"
                 exit_ = self._exit_for(entry)
-                v = Vehicle(f"live_{self._num}", self._num, self.params[kind], self._resolve([entry.id, exit_.id]), self.time)
+                v = Vehicle(f"live_{self._num}", self._num, self.params[kind], self._route_to(entry, exit_), self.time)
                 v.pace = rng.uniform(1 - spread, 1 + spread)
                 self._adjust(v)
                 self._num += 1
