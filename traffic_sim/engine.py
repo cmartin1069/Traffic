@@ -49,6 +49,7 @@ HIGHWAY_HELP = 500.0  # m; on a highway, MERGE_HELP is this far
 # roundabouts
 GAP_BEFORE = 2.0  # s; a driver entering lets anyone going round who'd reach the join less than this before it go first...
 GAP_AFTER = 1.0  # s; ...and goes only if the next one gets there at least this long after it, plus however long its own length takes
+SPARE = 15.0  # m; and only if the circle would still have this much room to move, or everyone on it could end up stuck
 LOOKING = 4.5  # m/s (10 mph); drivers come up to the yield line no faster than this, looking for a gap...
 EASE_IN = 0.2  # ...slowing down for it at this share of their normal braking, from well back
 # stop signs
@@ -368,7 +369,9 @@ class Engine:
     def _reconsider(self, v, k, pos):
         """Have v, on the k-th road of its route, go another way if the lines now make that quicker."""
         road, goal = v.route[k], v.route[-1]
-        if not self.reroute or road is goal or not (road.end.phases or self.fastest and len(self.net.next_roads[road.id]) > 1):
+        if not self.reroute or road is goal or road.keep:  # (going round a roundabout, the lane settles it)
+            return
+        if not (road.end.phases or self.fastest and (len(self.net.next_roads[road.id]) > 1 or v.route[k + 1].keep)):
             return
         ids = [r.id for r in v.route[k + 1:]]
         now = self._wait(road, v.route[k + 1], v, k, pos) + sum(map(self._hop, ids, ids[1:]))
@@ -762,7 +765,7 @@ class Engine:
         dist = v.d.length - v.pos
         for k, nd in enumerate(v.plan):
             if k == 0 and nd.is_link and (
-                    not self._may_go(v, nd, dist) or not self._room(nd.end, v)):
+                    not self._may_go(v, nd, dist) or not v.d.road.keep and not self._room(nd.end, v)):  # (going round, just follow on)
                 # red light or blocked exit ("don't block the box"): stop at the line,
                 # unless too close to stop safely (dilemma zone)
                 if v.speed ** 2 / (2 * v.p["maxNegAcc"]) <= dist + 0.5:
@@ -789,6 +792,28 @@ class Engine:
             dist += nd.length
             if dist > LOOKAHEAD:
                 break
+        # round a roundabout, the stretch from one road to the next can be shorter than a car: look on past it
+        if v.plan and v.plan[-1].road.keep:
+            gap, speed = self._farther_round(v, v.plan[-1], v.ri + 1, dist)
+            # (but someone farther on only matters once it's time to brake for them)
+            if gap is not None and gap < max(0.0, v.speed ** 2 - speed ** 2) / (2 * v.p["usualNegAcc"]) + v.speed * self.interval + v.p["minGap"]:
+                return gap, speed
+        return None, None
+
+    def _farther_round(self, v, lane, k, dist):
+        """(gap to whoever is next ahead of v beyond lane, their speed) or (None, None), going round a roundabout.
+
+        lane: on the k-th road of v's route; dist: metres from v to its end."""
+        while lane.road.keep and dist <= LOOKAHEAD and k + 1 < len(v.route):
+            nxt = [ll for ll in lane.links if ll.end.road is v.route[k + 1]]
+            if not nxt:
+                break
+            for d in (nxt[0], nxt[0].end):
+                occ = self._occ.get(d)
+                if occ:
+                    return dist + occ[0].pos - occ[0].length, occ[0].speed
+                dist += d.length
+            lane, k = nxt[0].end, k + 1
         return None, None
 
     def _may_go(self, v, link, dist):
@@ -797,7 +822,7 @@ class Engine:
         inter = rl.intersection
         if inter.stop is not None:
             return self._stop_sign(v, link, dist)
-        if rl.give_way and not self._gap(v, link, dist):
+        if rl.give_way and not (self._gap(v, link, dist) and self._space_round(v, link)):
             return False
         if rl.type != "turn_left" or not inter.phases:
             if not inter.is_green(rl) and not self._slow_to_see_yellow(v, rl, dist):
@@ -876,6 +901,22 @@ class Engine:
             elif not d.road_link.give_way:  # those waiting to come in at the last entry yield too
                 todo.append((d.start, behind + d.length))
         return True
+
+    def _space_round(self, v, link):
+        """Would the roundabout still have room to move with v on it? If a lane of it filled up all the way round, no one could get out."""
+        first = link.end
+        if not hasattr(first, "loop"):  # that lane all the way round: [lanes and links], or [] if it leaves before then
+            first.loop, d = [], first
+            while d and (d is not first or not first.loop):
+                on = next((ll for ll in d.links if ll.end.road.keep), None)
+                first.loop += [d, on]
+                d = on and on.end
+            if not d:
+                first.loop = []
+        if not first.loop:
+            return True
+        there = {u for d in first.loop for w in (d, *(() if d.is_link else d.in_links)) for u in self._occ.get(w, ())} - {v}
+        return sum(u.length + u.p["minGap"] for u in (v, *there)) + SPARE <= sum(d.length for d in first.loop)
 
     @staticmethod
     def _secs_to(u, far, top):
@@ -1011,6 +1052,12 @@ class Engine:
                 v0 = min(v0, math.sqrt(nd.max_speed ** 2 + 2 * p["usualNegAcc"] * max(dist, 0.0)))
             dist += nd.length
         ahead = [self._leader(v, lst, i), (self._stop_gap(v), 0.0)]
+        if i + 1 == len(lst) and v.plan and not v.d.is_link and v.d.road.keep:  # whoever's going another way, but not clear of v's lane yet
+            for ll in v.d.links:
+                for d, back in ((ll, 0.0), (ll.end, ll.length)):
+                    occ = self._occ.get(d)
+                    if ll is not v.plan[0] and occ and back + occ[0].pos < occ[0].length:
+                        ahead.append((v.d.length - v.pos + back + occ[0].pos - occ[0].length, occ[0].speed))
         ahead = [x for x in ahead if x[0] is not None]
         gap = min((g for g, _ in ahead), default=None)
         if v in self._giving:

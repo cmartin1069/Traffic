@@ -141,15 +141,19 @@ Pick **Circle (traffic waves)** in the Roads menu: a plain loop, 1 to 4 lanes, w
 Pick **Your own design** in the Roads menu to build roads from pieces, then press **Run traffic**. There's an example to
 start from under "Load a saved design".
 
-- Click a piece, then the map, to place it: an intersection, a bridge, a ramp pair (an off-ramp for one direction and an
+- Click a piece, then the map, to place it: an intersection, a roundabout, a bridge, a ramp pair (an off-ramp for one direction and an
   on-ramp for the other), a single off-ramp or on-ramp, or a map edge. Pieces line up to a 100 ft grid.
 - Drag from one colored dot to another to join them with a road. Let go on empty map to end the road at a new map edge.
   Roads curve to fit. Drag a piece to move it and its roads come along.
 - Roads that cross get a bridge by themselves. Click the bridge, or either road, to say which is on top or to make it an
-  intersection instead. An intersection moves to the nearest grid point, and the roads bend to meet it squarely. A bridge
+  intersection or a roundabout instead. An intersection moves to the nearest grid point, and the roads bend to meet it squarely. A bridge
   needs roads that cross at 30 degrees or more, with some room before the next intersection.
 - Click a piece or road to change it: lights or stop signs, lanes, speed limit, merge lane, which road is on top. R turns
   a ramp piece, Delete removes, Ctrl+Z undoes. Changing a road's lanes changes them all along it, past ramps and bridges.
+- A roundabout has eight dots, so two to eight roads can join it, ramps included. Set how far across it is (120 to 400 ft) and
+  one or two lanes round it. The page says if it's too small for its roads. "Make it a roundabout" swaps an intersection for one,
+  roads and all, to compare the two. With two lanes, the outside one must leave at the next road, as in the US; where that road
+  has only one lane, the two merge into it.
 - Each map edge has the vehicles an hour coming in, and how popular it is as a place to go compared with the others.
 - The page says what's missing or wrong, and where. It runs only once that's fixed.
 - Designs are saved as files in the `designs` folder. Work you haven't saved is still there when you come back in the same browser.
@@ -159,7 +163,7 @@ start from under "Load a saved design".
   at least 20 seconds quicker. (On the city grid they start out on the shortest way, and think again only on the way to a light.)
 - Drivers slow down for bends too tight for the speed limit. A road's tightest bend sets the pace for its whole length.
 - Shortcuts for now: intersections are square to the map (east-west and north-south); a road keeps the same lanes from one
-  intersection to the next; no roundabouts, medians, added left-turn lanes or banned left turns in a design; and an
+  intersection to the next; no road can pass over a roundabout; no medians, added left-turn lanes or banned left turns in a design; and an
   off-ramp has no separate slowing lane before it.
 
 #### Kinds of road

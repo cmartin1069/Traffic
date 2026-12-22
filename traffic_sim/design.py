@@ -6,6 +6,8 @@ A design is {"name", "pieces", "roads"}, in feet, x to the east and y to the nor
   Port "0".
 - cross: an intersection. control: "lights", "all" (all-way stop), "ns" or "ew" (that street stops). Ports "0".."3", by direction.
 - bridge: two roads cross without meeting. over: 0 if the east-west one is on top, 1 if the north-south one. Ports "0".."3".
+- round: a roundabout, driven counterclockwise. diameter: across the circle, to its outside edge; ring: lanes round it (1 or 2).
+  Ports "0".."7", every 45 degrees from due east, counterclockwise; any two or more may be used.
 - off, on, pair: ramps on a highway, both ways of which run through the piece. Facing dir, with the "outer" port behind and the
   "inner" port (RAMP_LONG ahead) in front: "off" has an off-ramp on the right, for traffic going that way (port "off");
   "on" has an on-ramp on the left, for traffic coming the other way (port "on"), with a merge lane merge feet long; "pair" has both.
@@ -30,9 +32,10 @@ SIDEWAYS = 3.0  # m/s^2; the sideways pull drivers accept in a bend
 SLANT = 0.5  # sine of the sharpest angle at which one road can go over another
 SHORTEST = 30.0  # m; of any road, between intersections
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "designs")
-PORTS = {"edge": ["0"], "cross": list("0123"), "bridge": list("0123"), "off": ["outer", "inner", "off"],
+PORTS = {"edge": ["0"], "cross": list("0123"), "bridge": list("0123"), "round": list("01234567"), "off": ["outer", "inner", "off"],
          "on": ["outer", "inner", "on"], "pair": ["outer", "inner", "off", "on"]}
 WAY = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+WAY8 = [(1, 0), (R2 := math.sqrt(0.5), R2), (0, 1), (-R2, R2), (-1, 0), (-R2, -R2), (0, -1), (R2, -R2)]
 
 
 # ------------------------------------------------------------ checking what the page sends
@@ -63,6 +66,8 @@ def clean(d):
             q["control"] = p.get("control") if p.get("control") in ("lights", "all", "ns", "ew") else "lights"
         elif kind == "bridge":
             q["over"] = int(num(p.get("over", 0), 0, 1))
+        elif kind == "round":
+            q.update(diameter=num(p.get("diameter", 180), 120, 400), ring=int(num(p.get("ring", 2), 1, 2)))
         else:
             q["dir"] = int(num(p.get("dir", 0), 0, 3))
             if kind != "off":
@@ -108,6 +113,9 @@ def port(p, key):
     if p["type"] in ("cross", "bridge"):
         w = WAY[int(key)]
         return (p["x"] + w[0] * STUB, p["y"] + w[1] * STUB), w
+    if p["type"] == "round":
+        w, r = WAY8[int(key)], p["diameter"] / 2 + 50
+        return (p["x"] + w[0] * r, p["y"] + w[1] * r), w
     f = WAY[p["dir"]]
     if key == "outer":
         return spot(p, -outer(p)), (-f[0], -f[1])
@@ -235,6 +243,8 @@ def build(d, yellow=3.0):
             bad(p["id"], "This map edge isn't joined to a road.", True)
         elif p["type"] == "cross" and len(used) < 2:
             bad(p["id"], "This intersection needs at least two roads.", True)
+        elif p["type"] == "round" and len(used) < 2:
+            bad(p["id"], "This roundabout needs at least two roads.", True)
         elif p["type"] == "bridge":
             for a, b in ("02", "13"):
                 if (a in used) != (b in used):
@@ -296,6 +306,8 @@ def build(d, yellow=3.0):
                     n = node(f"{i}_{k}", xy, through=True)
                     come[i, str((k + 2) % 4)] = (n, [port(p, str((k + 2) % 4))[0], xy])
                     go[i, str(k)] = (n, [xy, port(p, str(k))[0]])
+        elif p["type"] == "round":
+            segs += circle(p, {k: at[i, k] for k in PORTS["round"] if (i, k) in at}, node, come, go, bad)
         else:
             back, front = at[i, "outer"], at[i, "inner"]
             n, begin = front["lanes"], -outer(p)
@@ -378,7 +390,7 @@ def build(d, yellow=3.0):
         out_of.setdefault(s["a"], []).append(s)
         into.setdefault(s["b"], []).append(s)
         long = sum(map(math.dist, s["pts"], s["pts"][1:])) - nodes[s["a"]]["width"] - nodes[s["b"]]["width"]
-        if long < SHORTEST:
+        if long < SHORTEST and not s.get("tops"):
             bad(s["on"] or s["a"].split("_")[0], "This road is too short. Move the pieces farther apart.")
     for id, n in nodes.items():
         ins, outs = into.get(id, []), out_of.get(id, [])
@@ -402,6 +414,18 @@ def build(d, yellow=3.0):
                 for s in ramp_on:
                     link(n, "enter", s, outs[0], [(0, outs[0]["lanes"] - 1)])
             continue
+        if id.endswith(("_leave", "_join")):  # round a roundabout, only the inside lane goes on past an exit
+            for s in ins:
+                for t in outs:
+                    n0, n1 = s["lanes"], t["lanes"]
+                    if s.get("tops") and t.get("tops"):
+                        link(n, "go_straight", s, t, [(0, 0)])
+                    elif s.get("tops"):
+                        link(n, "turn_right", s, t, [(k, max(0, n1 - n0 + k)) for k in range(n0)])
+                    else:  # the right lane in joins the outside lane, the next one the inside lane
+                        link(n, "turn_right", s, t, [(0, k) for k in range(n1)] if n0 == 1 else [(n0 - 1 - k, n1 - 1 - k) for k in range(n1)])
+                        n["roadLinks"][-1]["yield"] = True
+            continue
         crossing(n, id, ins, outs, bad, yellow)
     if problems:
         return None, problems, notes
@@ -411,9 +435,11 @@ def build(d, yellow=3.0):
         for e in (s["a"], s["b"]):
             nodes[e]["roads"].append(s["id"])
         lanes = [{"width": LANE, "maxSpeed": min(s["limit"], s["bend"])} for _ in range(s["lanes"])]
+        if s.get("tops"):
+            lanes = [{"width": LANE, "maxSpeed": t} for t in s["tops"]]
         if s["taper"]:
             lanes[-1]["taper"] = s["taper"]
-        roads.append({"id": s["id"], "kind": s["kind"], "speedLimit": s["limit"], "bendSpeed": s["bend"], "lanes": lanes,
+        roads.append({"id": s["id"], "kind": s["kind"], "keepLanes": "tops" in s, "speedLimit": s["limit"], "bendSpeed": s["bend"], "lanes": lanes,
                       "points": [{"x": x, "y": y} for x, y in s["pts"]], "startIntersection": s["a"], "endIntersection": s["b"]})
 
     # can everyone get somewhere?
@@ -440,6 +466,55 @@ def build(d, yellow=3.0):
             "bridges": [[[[round(c, 2) for c in q] for q in b["pts"]], b["half"] + 1] for b in decks]}, [], notes
 
 
+def circle(p, legs, node, come, go, bad):
+    """The stretches of road round roundabout p, joined by legs {port: its road}. Fills in come and go for them (see build).
+
+    As generator.roundabout: at each leg, going round, traffic leaves the circle a little before the leg and joins it a little after."""
+    i, n, out = p["id"], p["ring"], []
+    rc = p["diameter"] * FT / 2 - 3  # m; the middle of the outside lane
+    edge = rc - LANE * (n - 0.5)  # the circle's inside edge
+    tops = [math.sqrt(SIDEWAYS * (edge + LANE * (k + 0.5))) for k in range(n)]
+    at = lambda a, r: (p["x"] + r * math.cos(a) / FT, p["y"] + r * math.sin(a) / FT)
+    side = {k: 5.0 + LANE * r["lanes"] / 2 for k, r in legs.items()}  # m round the circle, from the middle of a leg to where traffic leaves or joins
+    order = sorted(legs, key=int)
+    need = max((side[a] + side[b] + 10) / (((int(b) - int(a) - 1) % 8 + 1) * math.pi / 4) for a, b in zip(order, order[1:] + order[:1]))
+    if need > rc + 1e-6:
+        feet = math.ceil(2 * (need + 3) / FT / 10) * 10
+        bad(i, f"These roads won't fit round a circle this small. Make it at least {feet} feet across, or join them farther apart.")
+    ring = []  # (angle, node), going round
+    for k in order:
+        r, a = legs[k], int(k) * math.pi / 4
+        far = (r["b"] if r["a"] == [i, k] else r["a"])[1]  # a ramp only leads one way
+        stub = [port(p, k)[0], at(a, rc + 2)]
+        if far != "off":
+            ring.append((a - side[k] / rc, node(f"{i}_{k}_leave", at(a - side[k] / rc, rc), 3.0)))
+            go[i, k] = ring[-1][1], stub[::-1]
+        if far != "on":
+            ring.append((a + side[k] / rc, node(f"{i}_{k}_join", at(a + side[k] / rc, rc), 3.0)))
+            come[i, k] = ring[-1][1], stub
+    if not any((i, k) in go for k in order):
+        bad(i, "No road leads out of this roundabout. Join one that does.")
+    if not any((i, k) in come for k in order):
+        bad(i, "No road leads into this roundabout. Join one that does.")
+    for k, ((a, one), (b, two)) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        b += 2 * math.pi * (b <= a)
+        m = max(2, int((b - a) * rc / 2) + 1)
+        pts = [tuple(c * FT for c in at(a + (b - a) * j / m, edge)) for j in range(m + 1)]
+        out.append({"id": f"d_{i}_ring{k}", "a": one, "b": two, "pts": pts, "lanes": n, "kind": "street", "limit": tops[-1], "bend": tops[-1], "on": None,
+                    "taper": 0.0, "tops": tops})
+    return out
+
+
+def from_line(q, pts):
+    """How far point q is from a line of points."""
+    best = math.inf
+    for (x, y), (u, w) in zip(pts, pts[1:]):
+        dx, dy = u - x, w - y
+        t = min(1.0, max(0.0, ((q[0] - x) * dx + (q[1] - y) * dy) / (dx * dx + dy * dy or 1.0)))
+        best = min(best, math.dist(q, (x + t * dx, y + t * dy)))
+    return best
+
+
 def bridges(d, at, lines):
     """Every bridge, in metres: {"at": its middle, "reach": from there to its ends, "pts": the line along it, "half": its road's half
     width, "top", "below": ids}. Then, last in the list, what's wrong where roads can't cross: [(id, id, text)]."""
@@ -457,6 +532,13 @@ def bridges(d, at, lines):
     room = {p["id"]: max(12.0, LANE * max([at[p["id"], k]["lanes"] for k in "0123" if (p["id"], k) in at]) + 8.0)
             for p in d["pieces"] if p["type"] == "cross"}  # an intersection's own size
     spots = {p["id"]: (p["x"] * FT, p["y"] * FT) for p in d["pieces"]}
+    rounds = {p["id"]: p["diameter"] / 2 * FT for p in d["pieces"] if p["type"] == "round"}
+    room.update(rounds)
+    for i, r in rounds.items():
+        for on, near, pts, l, right in lines:
+            if from_line(spots[i], metres(pts)) < (r - 2 if i in near else r + max(l, right) + 2):
+                wrong.append((i, on, "This road runs across a roundabout. Move one of them."))
+        wrong += [(i, j, "These roundabouts overlap. Move them apart.") for j, s in rounds.items() if i < j and math.dist(spots[i], spots[j]) < r + s]
     for k, (on1, near1, pts1, l1, r1) in enumerate(lines):
         for on2, near2, pts2, l2, r2 in lines[k + 1:]:
             if on1 == on2:

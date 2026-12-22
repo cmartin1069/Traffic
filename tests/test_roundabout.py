@@ -90,6 +90,18 @@ class RoundaboutDrivingTest(unittest.TestCase):
         self.assertGreater(e.finished["car"] + e.finished["truck"] - done, 30)  # still getting through
         self.assertGreater(sum(len(q) for q in e.pending.values()), 0)  # more want in than fit
 
+    def test_a_small_circle_with_many_roads_never_locks_up(self):
+        # stretches shorter than a car: drivers once drove through whoever had stopped just past one, or filled the circle solid
+        for lanes, vph in ((1, 300), (2, 500)):
+            for seed in (0, 1):
+                with self.subTest(lanes=lanes, seed=seed):
+                    e = LiveEngine(with_sliders(S.DEFAULTS, {"map.layout": 2, "roundabout.legs": 6, "roundabout.diameter_feet": 100, "roundabout.lanes": lanes,
+                                                             "roundabout.ring_lanes": lanes, "roundabout.vehicles_per_hour_per_entry": vph}), seed=seed)
+                    for _ in range(6):
+                        done = sum(e.finished.values())
+                        self.assertEqual(self.run_for(e, 200)[0], 0)
+                        self.assertGreater(sum(e.finished.values()) - done, 20)
+
     def test_an_empty_circle_lets_in_about_as_many_as_traffic_engineers_expect(self):
         e = LiveEngine(with_sliders(S.DEFAULTS, {"map.layout": 2, "traffic.truck_percent": 0}), seed=1)
         e._rate = lambda entry: (2000 if entry.id == "in0" else 0) / 3600

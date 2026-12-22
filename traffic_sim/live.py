@@ -271,7 +271,7 @@ class LiveEngine(Engine):
                 road.tops = {"car": aim * 1.0, "truck": aim * 0.9}
         for lane in self.net.lanes:
             road, own = lane.road, lane.road.limit or limit
-            if lane.road.id.startswith("ring"):
+            if lane.road.keep:
                 continue  # round a roundabout: what the bend allows
             if lane.road.id.startswith("circle"):
                 lane.bend = getattr(lane, "bend", lane.max_speed)

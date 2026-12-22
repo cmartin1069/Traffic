@@ -27,11 +27,12 @@ button:disabled{opacity:.45;cursor:default}
 SCRIPT = r"""
 // ------------------------------------------------------------ the design editor. Lengths are in feet, y to the north
 const TYPES={cross:['Intersection','A street intersection, with lights or stop signs. Roads can join on all four sides.'],
+  round:['Roundabout','Traffic goes round counterclockwise, and those coming in give way. Two to eight roads can join, one on each dot.'],
   bridge:['Bridge','Two roads cross here without meeting. You rarely need one: roads that cross get a bridge by themselves.'],
   pair:['Ramp pair','An off-ramp for traffic going one way and an on-ramp for traffic going the other way. Two pairs facing each other, with a bridge between, make an interchange.'],
   off:['Off-ramp','Leaves the right-hand side of a highway.'],on:['On-ramp','Joins the right-hand side of a highway, with a merge lane.'],
   edge:['Map edge','Where traffic comes in and leaves.']};
-const PORTS={edge:['0'],cross:['0','1','2','3'],bridge:['0','1','2','3'],off:['outer','inner','off'],on:['outer','inner','on'],pair:['outer','inner','off','on']};
+const PORTS={edge:['0'],cross:['0','1','2','3'],bridge:['0','1','2','3'],round:[...'01234567'],off:['outer','inner','off'],on:['outer','inner','on'],pair:['outer','inner','off','on']};
 const WAYS=[[1,0],[0,1],[-1,0],[0,-1]],STUB=100,RAMP_LONG=800,RAMP_OUT=100,TAPER=300,LANE=4/FT,SNAP=100;
 const ed={on:false,d:{name:'',pieces:[],roads:[]},tool:null,sel:null,undo:[],problems:[],notes:{},act:null,mouse:null,saved:[],from:'',sure:false};
 const byId=(list,id)=>list.find(x=>x.id===id),piece=id=>byId(ed.d.pieces,id);
@@ -40,6 +41,7 @@ const outerEnd=p=>p.type==='off'?0:p.merge+TAPER;
 function spot(p,along,right=0){const [x,y]=WAYS[p.dir];return [p.x+x*along+y*right,p.y+y*along-x*right]}
 function portAt(p,k){  // [where the port is, which way it faces (null: any)]
   if(p.type==='edge')return [[p.x,p.y],null];
+  if(p.type==='round'){const a=k*Math.PI/4,w=[Math.cos(a),Math.sin(a)].map(c=>Math.abs(c)<1e-9?0:c),r=p.diameter/2+50;return [[p.x+w[0]*r,p.y+w[1]*r],w]}
   if(!ramps(p)){const w=WAYS[k];return [[p.x+w[0]*STUB,p.y+w[1]*STUB],w]}
   const f=WAYS[p.dir];
   return k==='outer'?[spot(p,-outerEnd(p)),[-f[0],-f[1]]]:[spot(p,RAMP_LONG,{inner:0,off:RAMP_OUT,on:-RAMP_OUT}[k]),f]}
@@ -55,15 +57,16 @@ function beside(pts,d){return pts.map((p,i)=>{const a=pts[Math.max(i-1,0)],b=pts
 function roadPoints(r){  // along the road's line; a ramp's in the direction it's driven
   let a=r.a,b=r.b;if(r.kind==='ramp'&&(a[1]==='on'||b[1]==='off'))[a,b]=[b,a];
   const p=piece(a[0]),q=piece(b[0]),[u,hu]=portAt(p,a[1]),[v,hv]=portAt(q,b[1]),pts=bend(u,hu,v,hv);
-  if(p.type==='cross'||p.type==='bridge')pts.unshift([p.x,p.y]);if(q.type==='cross'||q.type==='bridge')pts.push([q.x,q.y]);
+  const inner=(p,k)=>p.type==='cross'||p.type==='bridge'?[p.x,p.y]:p.type==='round'?portAt(p,k)[1].map((c,i)=>[p.x,p.y][i]+c*(p.diameter/2-3)):null,s=inner(p,a[1]),e=inner(q,b[1]);
+  if(s)pts.unshift(s);if(e)pts.push(e);
   return pts}
 const joined=(id,k)=>ed.d.roads.find(r=>r.a[0]===id&&r.a[1]===k||r.b[0]===id&&r.b[1]===k);
-const across=(p,k)=>k==='inner'?'outer':k==='outer'?'inner':p.type==='bridge'||p.type==='cross'?String((+k+2)%4):null;
+const across=(p,k)=>k==='inner'?'outer':k==='outer'?'inner':p.type==='bridge'||p.type==='cross'?String((+k+2)%4):p.type==='round'?String((+k+4)%8):null;
 function kindOf(ends,want){const k=ends.map(e=>e[1]);
   return k.some(x=>x==='off'||x==='on')?'ramp':k.some(x=>x==='inner'||x==='outer')?'highway':want==='highway'?'highway':'street'}
 function wholeRoad(r){  // the road r is part of: on through bridges and past ramps
   const out=[r];
-  for(const s of out)for(const [id,k] of [s.a,s.b]){const p=piece(id);if(p.type==='cross'||p.type==='edge'||k==='off'||k==='on')continue;
+  for(const s of out)for(const [id,k] of [s.a,s.b]){const p=piece(id);if(p.type==='cross'||p.type==='round'||p.type==='edge'||k==='off'||k==='on')continue;
     const t=joined(id,across(p,k));if(t&&!out.includes(t))out.push(t)}
   return out}
 // --- roads that cross with no piece between them: a bridge, as in design.bridges
@@ -101,15 +104,15 @@ const crossUnder=m=>crossings().find(c=>near(m,px(c.at))<Math.max(12,c.half*FT*s
 function crossName(c,id){const r=byId(ed.d.roads,id);return (c.flat===id?'East-west ':'North-south ')+(r?r.kind:'highway')}
 function setOver(top,low){ed.d.over=(ed.d.over||[]).filter(o=>!(o.includes(top)&&o.includes(low)));ed.d.over.push([top,low])}
 const canMeet=c=>[c.top,c.low].every(id=>{const r=byId(ed.d.roads,id);return r&&r.kind!=='ramp'});
-function makeMeet(c){  // an intersection where two roads cross, each cut in two
-  const p=addPiece('cross',...c.at);
+function makeMeet(c,type){  // an intersection or roundabout where two roads cross, each cut in two
+  const p=addPiece(type,...c.at),dot=k=>type==='round'?String(2*k):k;
   for(const id of [c.top,c.low]){const r=byId(ed.d.roads,id),w=c.dirs[id],[from,to]=c.flat===id?(w[0]>0?['2','0']:['0','2']):(w[1]>0?['3','1']:['1','3']);
-    const rest={...r,id:newId(ed.d.roads,'r'),a:[p.id,to],b:r.b};r.b=[p.id,from];ed.d.roads.push(rest);
+    const rest={...r,id:newId(ed.d.roads,'r'),a:[p.id,dot(to)],b:r.b};r.b=[p.id,dot(from)];ed.d.roads.push(rest);
     for(const o of [...(ed.d.over||[])])if(o.includes(id))ed.d.over.push(o.map(x=>x===id?rest.id:x))}
   ed.sel=p.id}
 function crossField(label,c,names){  // names: what to call [the first choice, the second], for these roads on top
-  const s=document.createElement('select');for(const [id,t] of names)s.add(new Option(t,id));if(canMeet(c))s.add(new Option('Make it an intersection','meet'));
-  s.value=c.top;s.onchange=()=>{const v=s.value;change(()=>{if(v==='meet')return makeMeet(c);setOver(v,v===c.top?c.low:c.top)})};field(label,s)}
+  const s=document.createElement('select');for(const [id,t] of names)s.add(new Option(t,id));if(canMeet(c)){s.add(new Option('Make it an intersection','cross'));s.add(new Option('Make it a roundabout','round'))}
+  s.value=c.top;s.onchange=()=>{const v=s.value;change(()=>{if(v==='cross'||v==='round')return makeMeet(c,v);setOver(v,v===c.top?c.low:c.top)})};field(label,s)}
 // --- the map
 const px=q=>[X(q[0]*FT),Y(q[1]*FT)],feet=(x,y)=>[((x-W/2)/scale+cx)/FT,(cy-(y-H/2)/scale)/FT],snap=v=>Math.round(v/SNAP)*SNAP;
 function portSpot(p,k){  // where a port is drawn: never so close to the next one that they can't be told apart
@@ -117,14 +120,14 @@ function portSpot(p,k){  // where a port is drawn: never so close to the next on
   if(p.type==='edge')return [x,y];
   if(ramps(p)){if(k==='inner'||k==='outer')return [x,y];
     const [mx,my]=px(spot(p,RAMP_LONG)),d=Math.hypot(x-mx,y-my)||1,m=Math.max(1,20/d);return [mx+(x-mx)*m,my+(y-my)*m]}
-  const [mx,my]=px([p.x,p.y]),m=Math.max(1,20/(STUB*FT*scale));return [mx+(x-mx)*m,my+(y-my)*m]}
+  const [mx,my]=px([p.x,p.y]),m=Math.max(1,p.type==='round'?30/((p.diameter/2+50)*FT*scale):20/(STUB*FT*scale));return [mx+(x-mx)*m,my+(y-my)*m]}
 const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function lineDist(m,pts){let best=1e9;for(let i=1;i<pts.length;i++){const a=px(pts[i-1]),b=px(pts[i]),dx=b[0]-a[0],dy=b[1]-a[1],
   t=Math.max(0,Math.min(1,((m[0]-a[0])*dx+(m[1]-a[1])*dy)/(dx*dx+dy*dy||1)));best=Math.min(best,near(m,[a[0]+t*dx,a[1]+t*dy]))}return best}
 function portUnder(m,far=13){let best=null,d=far;
   for(const p of ed.d.pieces)for(const k of PORTS[p.type]){const e=near(m,portSpot(p,k));if(e<d){d=e;best={p,k,d:e}}}return best}
 function pieceUnder(m){let best=null,d=1e9;
-  for(const p of ed.d.pieces){let e=near(m,px([p.x,p.y]))-Math.max(10,ramps(p)?0:30*scale);
+  for(const p of ed.d.pieces){let e=near(m,px([p.x,p.y]))-Math.max(10,ramps(p)?0:p.type==='round'?p.diameter/2*FT*scale:30*scale);
     if(ramps(p))e=Math.min(e,lineDist(m,[spot(p,-outerEnd(p)),spot(p,RAMP_LONG)])-Math.max(7,14*scale));
     if(e<0&&e<d){d=e;best=p}}return best}
 function roadUnder(m){let best=null,d=1e9;for(const r of ed.d.roads){const e=lineDist(m,roadPoints(r))-Math.max(6,r.lanes*4*scale);if(e<0&&e<d){d=e;best=r}}return best}
@@ -140,7 +143,7 @@ async function check(){const was=JSON.stringify(ed.d);
   try{const r=await post('/check',{design:ed.d});if(was!==JSON.stringify(ed.d))return;ed.problems=r.problems;ed.notes=r.notes;say('');panel()}catch(e){lost()}}
 const newId=(list,c)=>{let n=1;while(byId(list,c+n))n++;return c+n};
 function addPiece(type,x,y){const p={id:newId(ed.d.pieces,'p'),type,x:snap(x),y:snap(y)};
-  if(type==='edge')Object.assign(p,{vph:300,popular:10});else if(type==='cross')p.control='lights';else if(type==='bridge')p.over=0;
+  if(type==='edge')Object.assign(p,{vph:300,popular:10});else if(type==='cross')p.control='lights';else if(type==='bridge')p.over=0;else if(type==='round')Object.assign(p,{diameter:180,ring:2});
   else{p.dir=0;if(type!=='off')p.merge=1000}
   ed.d.pieces.push(p);return p}
 function addRoad(a,b){
@@ -232,6 +235,9 @@ function drawEditor(){
         ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
         if(p.control==='lights')['#e5484d','#ffd60a','#30a46c'].forEach((q,i)=>{ctx.fillStyle=q;ctx.beginPath();ctx.arc(x,y+(i-1)*5,2.2,0,7);ctx.fill()});
         else{ctx.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ctx.lineTo(x+7*Math.cos(a),y+7*Math.sin(a))}ctx.closePath();ctx.fillStyle='#e5484d';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}}
+      else if(p.type==='round'){const mid=p.diameter/2-3-p.ring*LANE/2,arc=(a,b)=>Array.from({length:25},(_,i)=>{const t=a+(b-a)*i/24;return [p.x+mid*Math.cos(t),p.y+mid*Math.sin(t)]});
+        ctx.beginPath();ctx.arc(x,y,Math.max(4,mid*FT*scale),0,7);ctx.fillStyle='#24402f';ctx.fill();ctx.lineWidth=wide(p.ring,4);ctx.strokeStyle=tint(p.id,'#59616e');ctx.stroke();
+        if(mid*FT*scale>12)for(const a of [.4,.4+Math.PI])arrow(arc(a-.5,a+.5),'#cdd3dc')}
       else if(p.type==='edge'){ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle=tint(p.id,'#2a7d53');ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=sel?'#fff':'#3dd68c';ctx.stroke();
         ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#e4e6ea';ctx.fillText(outOnly(p)?'way out':p.vph.toLocaleString()+'/hr in',x,y-15)}
       else if(!joined(p.id,'0')&&!joined(p.id,'1')){ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#e4e6ea';ctx.fillText('bridge',x,y+34)}}}
@@ -251,7 +257,7 @@ function drawEditor(){
 // --- the panel
 const outOnly=p=>{const r=joined(p.id,'0');return !!r&&r.kind==='ramp'&&(r.a[1]==='off'||r.b[1]==='off')};  // an off-ramp only leads out here
 function hint(t){$('edhint').textContent=t||(ed.tool?`${TYPES[ed.tool][1]} Click the map to place it. Esc: never mind.`:
-  'Click a piece above, then the map. Drag from a colored dot to another to join them with a road; let go on empty map to end it at a map edge. Roads that cross get a bridge: click it to say which is on top, or to make it an intersection. Drag a piece to move it, or the map to pan. Scroll to zoom.')}
+  'Click a piece above, then the map. Drag from a colored dot to another to join them with a road; let go on empty map to end it at a map edge. Roads that cross get a bridge: click it to say which is on top, or to make it an intersection or a roundabout. Drag a piece to move it, or the map to pan. Scroll to zoom.')}
 function field(label,make){const l=document.createElement('label');l.className='f';l.append(label,make);$('edprops').append(l)}
 function number(label,o,key,lo,hi,step,then){const i=document.createElement('input');Object.assign(i,{type:'number',min:lo,max:hi,step,value:o[key]});
   i.onchange=()=>{const v=Math.min(hi,Math.max(lo,Math.round(+i.value)||0));change(()=>{o[key]=v;if(then)then(v)})};field(label,i)}
@@ -271,12 +277,16 @@ function panel(){
       number('How popular to go to (0-100)',p,'popular',0,100,5);
       note('Popularity is compared with the other map edges: one set to 80 gets eight times the traffic of one set to 10.')}
     if(p.type==='cross')choose('Who goes when',p,'control',[['lights','Traffic lights'],['all','All-way stop'],['ns','North-south stops'],['ew','East-west stops']]);
+    if(p.type==='round'){choose('Lanes round the circle',p,'ring',[[1,'One'],[2,'Two']]);number('Across the circle, feet',p,'diameter',120,400,10);
+      note(p.ring===2?'As US ones are marked: traffic in the outside lane must leave at the next road. Where a road out has only one lane, the two lanes merge into it.':
+        'Where a road has more than one lane coming in, only the right-hand lane goes in. The others end there.')}
     if(p.type==='bridge')choose('On top',p,'over',[[0,'East-west road'],[1,'North-south road']]);
     if(ramps(p)){const D4=['east','north','west','south'],o=(p.dir+2)%4;
       choose(p.type==='on'?'On-ramp is for traffic going':'Off-ramp is for traffic going',p,'dir',[0,1,2,3].map(k=>[p.type==='on'?(k+2)%4:k,D4[k]]));
       if(p.type==='pair')note(`The on-ramp is for traffic going ${D4[o]}.`);
       if(p.type!=='off')number('Merge lane, feet',p,'merge',200,2000,100)}
-    buttons();if(ramps(p))act('Turn (R)',turn);act('Delete',remove)}
+    buttons();if(ramps(p))act('Turn (R)',turn);if(p.type==='cross')act('Make it a roundabout',()=>change(()=>{delete p.control;Object.assign(p,{type:'round',diameter:180,ring:2});
+      for(const s of ed.d.roads)for(const e of [s.a,s.b])if(e[0]===p.id)e[1]=String(2*e[1])}));act('Delete',remove)}
   if(r){
     const all=wholeRoad(r),ports=[r.a[1],r.b[1]];
     if(r.kind!=='ramp'&&!all.some(s=>[s.a[1],s.b[1]].some(k=>k==='inner'||k==='outer')))choose('Kind of road',r,'kind',[['street','Street'],['highway','Highway']],v=>all.forEach(s=>s.kind=v));

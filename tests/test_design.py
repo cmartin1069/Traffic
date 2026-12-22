@@ -30,6 +30,14 @@ def crossroads(control="lights", sides=4, lanes=2):
         "roads": [road(f"r{k}", f"c.{k}", f"e{k}.0", lanes=lanes) for k in range(sides)]}
 
 
+def roundabout(ports="0246", lanes=2, ring=2, diameter=180, vph=200):
+    """A roundabout with a road on each of these ports; lanes: of all of them, or of each."""
+    lanes = [lanes] * len(ports) if isinstance(lanes, int) else lanes
+    out = lambda k: (round(2000 * math.cos(int(k) * math.pi / 4)), round(2000 * math.sin(int(k) * math.pi / 4)))
+    return {"name": "x", "pieces": [piece("c", "round", 0, 0, diameter=diameter, ring=ring)] + [piece(f"e{k}", "edge", *out(k), vph=vph) for k in ports],
+            "roads": [road(f"r{k}", f"c.{k}", f"e{k}.0", lanes=n) for k, n in zip(ports, lanes)]}
+
+
 def engine(d, **values):
     net, problems, _ = D.build(D.clean(d))
     assert net, problems
@@ -119,6 +127,48 @@ class Driving(unittest.TestCase):
             on.update((v.id, v.d.road.id) for v in e.vehicles.values() if not v.d.is_link and v.d.road.id in ("d_nearf", "d_roundf"))
         self.assertGreater(list(on.values()).count("d_roundf") / len(on), 0.15)
 
+    def test_roundabouts_of_all_shapes(self):
+        for ports, lanes, ring, feet in (("0246", 1, 1, 140), ("0246", 2, 2, 180), ("0246", 2, 1, 140), ("0246", 1, 2, 180), ("04", 2, 2, 180),
+                                         ("035", 2, 2, 260), ("02467", [2, 1, 3, 1, 1], 2, 280), ("01234567", 1, 1, 250), ("01234567", 2, 2, 320)):
+            with self.subTest(ports=ports, lanes=lanes, ring=ring):
+                e = engine(roundabout(ports, lanes, ring, feet, 800 // len(ports)))
+                went = set(self.drive(e, 1800).values())
+                self.assertEqual(len(went), len(ports) * (len(ports) - 1))  # from every road to every other
+                self.assertEqual(sum(map(len, e.pending.values())), 0)
+                self.assertFalse(e.per_minute())  # it isn't one of the numbered intersections
+
+    def test_a_swamped_roundabout_keeps_moving(self):
+        # (the second once filled its inside lane solid after 17 minutes)
+        for ports, lanes, ring, feet, vph in (("0246", 1, 1, 120, 1200), ("0246", 2, 2, 180, 900), ("02467", 1, 2, 230, 1200), ("01234567", 1, 2, 250, 1200)):
+            with self.subTest(ports=ports, ring=ring):
+                e = engine(roundabout(ports, lanes, ring, feet, vph))
+                for _ in range(6):
+                    self.assertGreater(len(self.drive(e, 300)), 50)
+
+    def test_a_roundabout_takes_about_as_many_as_traffic_engineers_expect(self):
+        for lanes, low, high in ((1, 950, 1400), (2, 1900, 2600)):  # into an empty circle; the US standard (2010): about 1,130 and 2,260 an hour
+            d = roundabout(lanes=lanes, ring=lanes, vph=0)
+            d["pieces"][1]["vph"] = 1500 * lanes
+            e, seen = engine(d, **{"traffic.truck_percent": 0}), set()
+            for t in range(900):
+                e.next_step()
+                seen |= {v.id for v in e.vehicles.values() if v.d.is_link and v.d.road_link.give_way and t >= 300}
+            self.assertGreater(len(seen) * 6, low)
+            self.assertLess(len(seen) * 6, high)
+
+    def test_ramps_can_end_at_roundabouts(self):
+        d = example()
+        for p in d["pieces"]:
+            if p["type"] == "cross":
+                p.update(type="round", diameter=180, ring=2)
+                for r in d["roads"]:
+                    for end in (r["a"], r["b"]):
+                        if end[0] == p["id"]:
+                            end[1] = str(2 * int(end[1]))
+        self.assertEqual(problems(d), "")
+        went = set(self.drive(engine(d), 1500).values())
+        self.assertGreaterEqual(went, set(self.drive(engine(example()), 1500).values()))
+
     def test_a_change_of_speed_limit_partway(self):
         d = example()
         next(r for r in d["roads"] if r["id"] == "r2")["mph"] = 45
@@ -159,6 +209,19 @@ class Checking(unittest.TestCase):
         close = crossroads()
         close["pieces"][1]["x"] = 150
         self.assertIn("too short", problems(close))
+
+    def test_says_what_is_wrong_with_a_roundabout(self):
+        self.assertEqual(problems(roundabout()), "")
+        self.assertIn("at least two roads", problems(roundabout("0")))
+        self.assertIn("at least 260 feet", problems(roundabout("01")))
+        self.assertEqual(problems(roundabout("01", diameter=260)), "")
+        self.assertEqual(problems(roundabout("01234567", lanes=4, diameter=400)), "")  # the biggest fits any
+        d = roundabout("04")
+        d["pieces"] += [piece("n", "edge", 100, 1500), piece("s", "edge", 100, -1500)]
+        d["roads"].append(road("over", "n.0", "s.0"))
+        self.assertIn("across a roundabout", problems(d))
+        d["pieces"][-1]["x"] = d["pieces"][-2]["x"] = 700
+        self.assertEqual(problems(d), "")  # clear of it: a bridge over the road in
 
     def test_wont_take_nonsense(self):
         for bad in ([], {"pieces": 5}, {"pieces": [{"id": "a"}]}, {"pieces": [piece("a", "castle", 0, 0)]}, {"pieces": [piece("../a", "edge", 0, 0)]},
