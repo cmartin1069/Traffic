@@ -84,7 +84,13 @@ class RoadLink:
 
 
 class Road:
+    """One direction of a road, from one intersection to the next. Its kind sets how people drive on it: on a "highway" they
+    pass slower vehicles, make room for those merging, and pick their own speed around the limit; on a "ramp" they may pass
+    but keep to the ramp's limit; on a "street" they line up in the lane for their next turn."""
+
     def __init__(self, id, start, end, points):
+        self.kind, self.limit = "street", None
+        self.tops = None  # {"car": m/s, "truck": m/s}: the speed the usual driver wants to go here; None: whatever its vehicle's is
         self.id, self.start, self.end, self.points = id, start, end, points
         self.lanes, self.length = [], 0.0
         self.open = self.lanes  # lanes open at the far end (see Engine.set_barriers)
@@ -127,6 +133,8 @@ class RoadNet:
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
             road.axis = int(abs(pts[-1][1] - pts[0][1]) > abs(pts[-1][0] - pts[0][0]))  # 0 east-west, 1 north-south
+            road.kind = d.get("kind", "street")  # how people drive on it: "highway", "ramp" or "street" (see Road)
+            road.limit = d.get("speedLimit")  # m/s; its own speed limit (None: the one for the whole layout)
             road.keep = d.get("keepLanes", False)  # no changing lanes on it (round a roundabout)
             road.seamless = d.get("seamless", False)  # lane changes allowed right up to its end (it just runs on)
             acc = road.median = d.get("median", 0.0)  # m; half a median down the middle of the street

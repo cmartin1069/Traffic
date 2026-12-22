@@ -136,6 +136,13 @@ Pick **Circle (traffic waves)** in the Roads menu: a plain loop, 1 to 4 lanes, w
 - Shortcuts: cars only; the circle is drawn as four joined quarters; the speed limit is capped by what each lane's bend
   allows.
 
+#### Kinds of road
+
+Each road in a `roadnet.json` can have a `kind`: `highway`, `ramp` or `street` (the default). Drivers go by the kind of road
+they're on, so one map can mix them: on a highway they pass slower vehicles, make room for merging traffic and pick their own
+speed around the limit; on a street they line up in the lane for their next turn. On the live page a road can also have its
+own `speedLimit`, in metres per second.
+
 ### Tweak the parameters
 
 Open **`settings.json`** in Notepad (Windows) or TextEdit (Mac), change numbers, save, then run:

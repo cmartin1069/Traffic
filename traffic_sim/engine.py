@@ -40,7 +40,7 @@ WORTH_IT = 5.0  # m; a line must be this much shorter for a driver to move over 
 WORTH_REROUTING = 20.0  # s; a driver goes another way if it looks this much quicker
 RUDE = 8.0  # s; after this long blocking a green light to get into another lane, a driver goes where the lane goes
 PATIENCE = 45.0  # s; after this long in the wrong lane a driver gives up on the turn, or at a barrier gets let in next
-# highway driving (Engine.highway)
+# highway driving (on roads whose kind is "highway")
 SLOWER = 2.5  # m/s (about 5 mph); a driver held this far below the speed it wants pulls out to pass
 KEEPS_RIGHT = 0.5  # share of car drivers who move back right once the way is clear; truck drivers all do
 ROOM_FOR_RAMP = 0.5  # share of drivers in the right lane who move left to make room for traffic coming up an on-ramp
@@ -68,6 +68,7 @@ class Vehicle:
         self.route, self.ri = route, 0
         self.d, self.pos, self.speed, self.plan = None, 0.0, 0.0, []
         self.created = t
+        self.pace = 1.0  # how fast this driver likes to go, as a multiple of the usual driver's speed
         self.speed_cap = None
         self.changed, self.stuck, self.rude, self.waited, self.gave = -9.0, 0.0, 0.0, 0.0, None  # lane changing
         self.side = {}  # place in route -> whether v should go straight from the right lane there
@@ -83,7 +84,7 @@ class Vehicle:
 class Engine:
     def __init__(self, config_file=None, *, roadnet=None, flows=None, interval=1.0, seed=0,
                  rl_traffic_light=False, turn_speed=8.33, record=True, right_on_red=True,
-                 right_straight=None, reroute=True, reactions=True, highway=False):
+                 right_straight=None, reroute=True, reactions=True):
         if config_file:
             with open(config_file) as f:
                 cfg = json.load(f)
@@ -110,10 +111,9 @@ class Engine:
         self.right_straight = right_straight  # share of straight-ahead traffic using the right lane; None = whatever happens
         self.reroute = reroute  # may drivers go another way when the line for their turn is long?
         self.reactions = reactions  # do drivers take a moment to react to lights?
-        self.highway = highway  # do drivers pass slower vehicles?
         self.wobble = 0.0  # m/s^2; how unsteady drivers' feet are on the pedals (spread of a random push each second)
         self.sluggish = False  # do drivers react a moment late to what's ahead, not just when moving off from a stop?
-        self.safe_entry = highway  # do those coming onto the map wait for a safe gap behind the one ahead?
+        self.safe_entry = False  # do those coming onto the map on a street wait for a safe gap behind the one ahead? (elsewhere they do)
         self.record = record
         self.reset()
 
@@ -222,7 +222,7 @@ class Engine:
     def _share_right_lane(self, v, k):
         """If v goes straight at the end of the k-th road of its route, decide whether it does so from
         the right lane, holding up right turns, so that `right_straight` of such vehicles do."""
-        if self.right_straight is None or k in v.side or self._move(v, k) != "go_straight" or len(v.route[k].open) < 3 \
+        if self.right_straight is None or v.route[k].kind != "street" or k in v.side or self._move(v, k) != "go_straight" or len(v.route[k].open) < 3 \
                 or v.route[k].end.opening:  # (straight on past a gap in the median: any lane)
             return
         count = self.right_lane[v.route[k].id]
@@ -238,7 +238,7 @@ class Engine:
     def _first_lane(self, v):
         self._share_right_lane(v, 0)
         lanes = [l for l in v.route[0].lanes if not l.pocket and not self._truck_free(l, v)] or v.route[0].lanes
-        if self.highway:  # not into a lane closed too soon to stop for at highway speed
+        if v.route[0].kind == "highway":  # not into a lane closed too soon to stop for at highway speed
             lanes = [l for l in lanes if not any(a < 150 for a, _ in l.blocks)] or lanes
         return min([l for l in lanes if self._space(l, v)] or lanes, key=lambda l: self._lane_cost(l, v, 0))
 
@@ -248,9 +248,14 @@ class Engine:
         if not occ:
             return True
         need = v.p["minGap"] + 1.0
-        if self.safe_entry:  # room to come on at the speed of the one ahead, a safe gap behind it
+        if self.safe_entry or lane.road.kind != "street":  # room to come on at the speed of the one ahead, a safe gap behind it
             need = max(need, v.p["minGap"] + v.p["headwayTime"] * min(v.p["maxSpeed"], lane.max_speed, occ[0].speed))
         return occ[0].pos - occ[0].length >= need
+
+    def _suit_speed(self, v, road):
+        """Have v want to go the speed its driver likes on this road."""
+        if road.tops:
+            v.p["maxSpeed"] = road.tops[v.type] * v.pace
 
     def _plan(self, v):
         """Lane link and target lane for v's next turn, or [] while it's in a lane that doesn't allow it."""
@@ -274,7 +279,7 @@ class Engine:
         lanes = [l for l in road.lanes if nr in l.exits]
         if v and nr is v.route[k + 1]:
             lanes = [l for l in lanes if self._suits(l, v, k)] or lanes
-        elif len(road.open) > 2 and len(lanes) > 1 and self.right_straight is not None:
+        elif len(road.open) > 2 and len(lanes) > 1 and self.right_straight is not None and road.kind == "street":
             lanes = [l for l in lanes if l is not road.open[-1]]  # most go straight from a center lane
         cycle, best = sum(t for t, _ in inter.phases), math.inf
         for lane in lanes:
@@ -477,6 +482,7 @@ class Engine:
         for lane, lst in list(self._occ.items()):
             if lane.is_link:
                 continue
+            highway = lane.road.kind == "highway"
             for v in reversed(list(lst)):
                 if self._wrong_lane(v) and lane.length - v.pos <= (INTO_POCKET if self._turn_pocket(v) else self._lane_by(lane)):
                     self._miss(v)  # too late to change lanes
@@ -485,9 +491,9 @@ class Engine:
                     v.stuck = 0.0
                     if self.time - v.changed >= 3:
                         want = self._lane_wanted(v)  # could use a better lane, but won't wait for it
-                        want = want[0] if want else self._shorter_line(v) or self.highway and self._pull_over(v, lst)
+                        want = want[0] if want else self._shorter_line(v) or lane.road.kind != "street" and self._pull_over(v, lst)
                         if want:
-                            self._move_over(v, want, 0.5 if self.highway else 1.0)  # by choice: only into a roomy gap
+                            self._move_over(v, want, 0.5 if highway else 1.0)  # by choice: only into a roomy gap
                     continue
                 if v.d is not lane or self.time - v.changed < 3:
                     continue
@@ -496,7 +502,7 @@ class Engine:
                     continue
                 i = lst.index(v)
                 first = i + 1 == len(lst) or (want and lst[i + 1].pos - lst[i + 1].length > v.pos + want[1])
-                helped = HIGHWAY_HELP if self.highway else MERGE_HELP  # on a highway, others make room from farther back
+                helped = HIGHWAY_HELP if highway else MERGE_HELP  # on a highway, others make room from farther back
                 if want and (want[1] < helped if wrong else first and want[1] < 15 and v.speed < 5):
                     v.waited += self.interval
                     self._ask_in(v, want[0])
@@ -555,7 +561,7 @@ class Engine:
     def _truck_free(self, lane, v):
         """Is lane closed to v by choice? On a highway with 3 or more through lanes, trucks keep out of the left one
         (unless a barrier forces them there)."""
-        return self.highway and v.type == "truck" and lane.index == 0 and sum(1 for l in lane.road.lanes if l.links) >= 3
+        return lane.road.kind == "highway" and v.type == "truck" and lane.index == 0 and sum(1 for l in lane.road.lanes if l.links) >= 3
 
     def _exit_ahead(self, v):
         """Metres from v to the off-ramp it takes, or infinity."""
@@ -615,7 +621,7 @@ class Engine:
             gap = rear - u.pos
             # it must be able to stop far enough back to leave v room, or neither could move;
             # on a highway, just to ease off and drop in behind v
-            if self.highway and v.speed > 5.0:
+            if lane.road.kind == "highway" and v.speed > 5.0:
                 if gap < 1 or self._follow(u, gap, v.speed) < -u.p["usualNegAcc"]:
                     continue
             elif gap - u.speed ** 2 / (2 * u.p["usualNegAcc"]) < 0.9 * u.p["minGap"]:
@@ -676,7 +682,7 @@ class Engine:
                 if last:
                     gap = last.pos - last.length
                     v.speed = min(v.speed, last.speed + gap / 4)
-                    if self.safe_entry:  # come on no faster than the one ahead, unless it's well ahead
+                    if self.safe_entry or lane.road.kind != "street":  # come on no faster than the one ahead, unless it's well ahead
                         v.speed = min(v.speed, last.speed + max(0.0, gap - v.p["minGap"] - v.p["headwayTime"] * last.speed) / 10)
                 v.plan = self._plan(v)
                 stop = self._stop_gap(v)
@@ -1035,6 +1041,7 @@ class Engine:
                     self.crossings.append((self.time + dt, v.d.road.start))
                     v.ri += 1
                     v.stop_since = None
+                    self._suit_speed(v, v.d.road)
                     v.plan = self._plan(v)
                     entered.append(v)
         self.time += dt

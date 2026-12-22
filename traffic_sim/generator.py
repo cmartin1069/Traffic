@@ -179,7 +179,8 @@ def highway(lanes=3, interchanges=2, spacing=1524.0, merge_lane=305.0, speed=29.
         return id
 
     def road(id, a, b, pts, n, top, narrows=0.0):  # narrows: the last lane tapers off over this far at the end
-        roads.append({"id": id, "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a, "endIntersection": b,
+        roads.append({"id": id, "kind": "ramp" if id.startswith("ramp_") else "highway",
+                      "points": [{"x": x, "y": y} for x, y in pts], "startIntersection": a, "endIntersection": b,
                       "lanes": [{"width": w, "maxSpeed": top, **({"taper": narrows} if narrows and k == n - 1 else {})}
                                 for k in range(n)]})
         nodes[a]["roads"].append(id)
@@ -312,7 +313,7 @@ def circle(lanes=1, around=610.0, speed=13.41):
                                      "laneLinks": [{"startLaneIndex": k, "endLaneIndex": k, "points": []} for k in range(lanes)]}]})
         a0, a1 = t, t + 2 * math.pi / quarters
         n = int(r0 * (a1 - a0) / 2) + 1
-        roads.append({"id": f"circle{i}", "startIntersection": f"cnode{i}", "endIntersection": f"cnode{(i + 1) % quarters}",
+        roads.append({"id": f"circle{i}", "kind": "highway", "startIntersection": f"cnode{i}", "endIntersection": f"cnode{(i + 1) % quarters}",
                       "points": [{"x": r0 * math.cos(a0 + (a1 - a0) * k / n), "y": r0 * math.sin(a0 + (a1 - a0) * k / n)}
                                  for k in range(n + 1)],
                       "lanes": [{"width": w, "maxSpeed": min(speed, math.sqrt(3.0 * (r0 + w * (k + 0.5))))} for k in range(lanes)],

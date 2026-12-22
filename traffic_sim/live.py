@@ -90,7 +90,7 @@ class LiveEngine(Engine):
     def __init__(self, cfg, seed=None):
         sim, rd = cfg["simulation"], cfg["roads"]
         super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
-                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False, highway=cfg["map"]["layout"] in (1, 3))
+                         turn_speed=rd["turn_speed_mph"] * S.MPH, record=False)
         self.layout = cfg["map"]["layout"]  # 0 grid, 1 highway, 2 roundabout, 3 circle; changing it means new roads, so a new engine
         self.safe_entry = self.layout != 0  # (the grid's tests and timings predate this)
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
@@ -123,7 +123,7 @@ class LiveEngine(Engine):
         self.entries = [r for r in self.net.roads.values() if r.start.virtual]
         self.exits = [r for r in self.net.roads.values() if r.end.virtual]
         self.ahead = {}  # on the highway: entry road -> the exits it leads to, nearest first
-        for entry in self.entries if self.highway else ():
+        for entry in self.entries if self.layout == 1 else ():
             dist, todo = {entry.id: 0.0}, [(0.0, entry.id)]
             while todo:
                 d, r = heapq.heappop(todo)
@@ -135,7 +135,7 @@ class LiveEngine(Engine):
 
     def _exit_for(self, entry):
         """Where a vehicle coming on at entry leaves the map."""
-        if not self.highway:
+        if self.layout != 1:
             return self.arrivals.choice([x for x in self.exits if x.end is not entry.start])
         share = self.cfg["highway"]["exit_percent"] / 100
         *ramps, last = self.ahead[entry.id]  # each off-ramp it passes, then the far end of the highway
@@ -153,10 +153,10 @@ class LiveEngine(Engine):
 
     def _rate(self, entry):
         """Vehicles per second coming on at entry."""
-        if not self.highway:
+        if self.layout != 1:
             return self._section(self.cfg)["vehicles_per_hour_per_entry"] / 3600
         hw = self.cfg["highway"]
-        return (hw["ramp_vehicles_per_hour"] if entry.id.startswith("ramp_") else hw["vehicles_per_hour"]) / 3600
+        return (hw["ramp_vehicles_per_hour"] if entry.kind == "ramp" else hw["vehicles_per_hour"]) / 3600
 
     def _limit(self, cfg):
         """The speed limit, m/s."""
@@ -230,21 +230,30 @@ class LiveEngine(Engine):
     def tune(self, cfg):
         """Apply settings to the running traffic (everything except the road layout)."""
         self.cfg = cfg
-        share = None if self.highway else cfg["traffic"]["right_lane_straight_percent"] / 100
+        share = cfg["traffic"]["right_lane_straight_percent"] / 100
         if share != self.right_straight:
             self.right_straight = share
             self.right_lane.clear()
         limit, turn = self._limit(cfg), cfg["roads"]["turn_speed_mph"] * S.MPH
+        self.params = {kind: S.vehicle_params(cfg[kind + "s"], kind) for kind in ("car", "truck")}
+        for road in self.net.roads.values():  # the speed the usual driver wants to go on it
+            aim = road.limit or limit
+            if road.kind == "street":
+                # the top speeds in the settings suit a limit of up to 37 mph: a higher one raises them, or vehicles couldn't use it
+                road.tops = {kind: p["maxSpeed"] * max(1.0, aim / (37 * S.MPH)) for kind, p in self.params.items()}
+            else:  # cars aim for the limit, trucks for 90% of it, each driver a little faster or slower
+                road.tops = {"car": aim * 1.0, "truck": aim * 0.9}
         for lane in self.net.lanes:
+            road, own = lane.road, lane.road.limit or limit
             if lane.road.id.startswith("ring"):
                 continue  # round a roundabout: what the bend allows
             if lane.road.id.startswith("circle"):
                 lane.bend = getattr(lane, "bend", lane.max_speed)
                 lane.max_speed = min(limit * 1.2, lane.bend)  # as on a highway, but no faster than the bend allows
                 continue
-            # on a highway drivers pick their own speed around the limit (see below); none go 20% over it
-            lane.max_speed = cfg["highway"]["ramp_speed_mph"] * S.MPH if lane.road.id.startswith("ramp_") else (
-                limit * 1.2 if self.highway else limit)
+            # on a highway drivers pick their own speed around the limit (see above); none go 20% over it
+            lane.max_speed = (own * 1.2 if road.kind == "highway" else
+                              road.limit or cfg["highway"]["ramp_speed_mph"] * S.MPH if road.kind == "ramp" else own)
         for ll in self.net.links:
             turns = ll.road_link.type in ("turn_left", "turn_right")
             ll.max_speed = min(ll.start.max_speed, turn) if turns else min(ll.start.max_speed, ll.end.max_speed)
@@ -272,14 +281,6 @@ class LiveEngine(Engine):
                 inter.roles = [role for role, _ in inter.plan]
             lights = [max(SHORTEST_LIGHT, b + extra) for b, extra in zip(base, self.dials.get(n, [0] * 4))]
             inter.phases = [(sg["yellow_seconds"] if role is None else lights[role], links) for role, links in inter.plan]
-        # the top speeds in the settings suit a limit of up to 37 mph: a higher one raises them, or vehicles couldn't use it
-        boost = max(1.0, limit / (37 * S.MPH))
-        self.params = {}
-        for kind in ("car", "truck"):
-            p = S.vehicle_params(cfg[kind + "s"], kind)
-            # on a highway: cars aim for the limit, trucks for 90% of it, each driver a little faster or slower
-            top = limit * (0.9 if kind == "truck" else 1.0) if self.highway else p["maxSpeed"] * boost
-            self.params[kind] = {**p, "maxSpeed": top}
         if self.layout == 3:  # on the circle drivers are only human
             self.wobble, self.sluggish = cfg["circle"]["pedal_wobble_mph_per_sec"] * S.MPH, True
         for v in [*self.vehicles.values(), *(v for q in self.pending.values() for v in q)]:
@@ -301,15 +302,15 @@ class LiveEngine(Engine):
         p = self.params[v.type]
         for k in ("usualPosAcc", "maxPosAcc", "headwayTime"):
             v.p[k] = p[k]
-        v.p["maxSpeed"] = p["maxSpeed"] * v.pace
         if getattr(v, "traits", None):  # on the circle: each driver above or below the usual, by up to the share set
             spread = self.cfg["circle"]["driver_differences_percent"] / 100
             f = {k: 1 + spread * u for k, u in v.traits.items()}
             for k in ("usualPosAcc", "maxPosAcc", "usualNegAcc", "headwayTime", "minGap"):
                 v.p[k] = p[k] * f[k if k != "maxPosAcc" else "usualPosAcc"]
-            v.p["maxSpeed"] = p["maxSpeed"] * f["maxSpeed"]
+            v.pace = f["maxSpeed"]
             v.react = REACTION[v.type] * f["react"]
             v.slower = SLOWER * max(0.2, 1 + 1.6 * spread * v.traits["slower"])
+        self._suit_speed(v, v.route[v.ri])
 
     def _fill(self):
         """Spread the circle's cars evenly round its lanes, standing still: as many as fit."""
@@ -327,7 +328,6 @@ class LiveEngine(Engine):
                     q += 1
                 lane = pieces[q][0]
                 v = Vehicle(f"live_{self._num}", self._num, self.params["car"], [roads[(q + m) % 4] for m in range(8)], self.time)
-                v.pace = 1.0
                 v.traits = {k: rng.uniform(-1, 1) for k in ("usualPosAcc", "usualNegAcc", "headwayTime", "minGap", "maxSpeed",
                                                             "react", "slower")}
                 self._adjust(v)
@@ -382,7 +382,7 @@ class LiveEngine(Engine):
         seen = self.time >= RECENT and sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0; none until 5 minutes in
         speed = round(sum(s[1] for s in self.speeds) / seen, 2) if seen else None
         stopped = round(100 * sum(s[3] for s in self.speeds) / seen) if seen else None
-        demand = len(self.vehicles) if self.layout == 3 else self.cfg["highway"]["vehicles_per_hour"] if self.highway else \
+        demand = len(self.vehicles) if self.layout == 3 else self.cfg["highway"]["vehicles_per_hour"] if self.layout == 1 else \
             self._section(self.cfg)["vehicles_per_hour_per_entry"]
         return super().frame() + [[queued, *avg, speed, demand, stopped]]
 
