@@ -93,6 +93,32 @@ class Driving(unittest.TestCase):
         self.assertEqual(problems({**d, "over": [["main", "st0"], ["main", "st1"]]}), "")
         self.assertIn("right away under", problems({**d, "over": [["main", "st0"], ["st1", "main"]]}))
 
+    def test_drivers_take_the_fastest_way(self):
+        # a short slow street, or a longer way round that's quicker
+        for control in ("lights", "all"):
+            with self.subTest(control=control):
+                d = {"pieces": [piece("w", "edge", -3000, 0, vph=200, popular=0), piece("c", "cross", -1500, 0, control=control),
+                                piece("k", "cross", 1500, 0, control=control), piece("e", "edge", 3000, 0, vph=0, popular=100)],
+                     "roads": [road("in", "w.0", "c.2"), road("slow", "c.0", "k.2", lanes=1, mph=15),
+                               road("fast", "c.1", "k.1", lanes=3, mph=65, kind="highway"), road("out", "k.0", "e.0")]}
+                e, on = engine(d), {}
+                for _ in range(1200):
+                    e.next_step()
+                    on.update((v.id, v.d.road.id) for v in e.vehicles.values() if not v.d.is_link and v.d.road.id in ("d_slowf", "d_fastf"))
+                self.assertGreater(list(on.values()).count("d_fastf") / len(on), 0.7)
+
+    def test_a_long_line_at_a_stop_sign_sends_drivers_another_way(self):
+        # two ways as good as each other, but one too narrow for all the traffic
+        d = {"pieces": [piece("w", "edge", -3000, 0, vph=700, popular=0), piece("c", "cross", -1500, 0, control="all"),
+                        piece("k", "cross", 1500, 0, control="all"), piece("e", "edge", 3000, 0, vph=0, popular=100)],
+             "roads": [road("in", "w.0", "c.2"), road("near", "c.0", "k.2", lanes=1, mph=40), road("round", "c.1", "k.1", lanes=1, mph=40),
+                       road("out", "k.0", "e.0")]}
+        e, on = engine(d), {}
+        for _ in range(1500):
+            e.next_step()
+            on.update((v.id, v.d.road.id) for v in e.vehicles.values() if not v.d.is_link and v.d.road.id in ("d_nearf", "d_roundf"))
+        self.assertGreater(list(on.values()).count("d_roundf") / len(on), 0.15)
+
     def test_a_change_of_speed_limit_partway(self):
         d = example()
         next(r for r in d["roads"] if r["id"] == "r2")["mph"] = 45

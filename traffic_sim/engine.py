@@ -73,6 +73,7 @@ class Vehicle:
         self.changed, self.stuck, self.rude, self.waited, self.gave = -9.0, 0.0, 0.0, 0.0, None  # lane changing
         self.side = {}  # place in route -> whether v should go straight from the right lane there
         self.react, self.ready = None, None  # driver's reaction time; when it'll have reacted to being able to start
+        self.queued_at = 0.0  # when it first stood still in the lane it last did
         self.stopped_for = None  # link v has stopped at a red light for
         self.habits = None  # on a highway: (moves back right after passing, moves over for on-ramp traffic)
         self.queued = None  # lane v has had to stop on: it's in that lane's line until it leaves the lane
@@ -134,6 +135,9 @@ class Engine:
         self.stopped = deque()  # for each step of the last minute: intersection -> vehicles stopped there
         self._num, self._clearing = 0, {}
         self._hops, self._ways, self._queues = {}, {}, {}  # how long it takes to get places now
+        self.fastest = False  # do drivers judge by speed limits, stop signs and slow traffic too, not just the lines at the lights?
+        self._gaps = {}  # lane at a stop sign -> [usual seconds between vehicles leaving a line there, when one last left, was one right behind?]
+        self._first = {}  # and [usual seconds the first in line stands there, when that was last seen]
         self._occ, self._giving, self._easing = {}, {}, {}
         self.right_lane = defaultdict(lambda: [0, 0])  # road id -> vehicles going straight [from the right lane, from any lane]
         for inter in self.net.intersections.values():
@@ -275,13 +279,22 @@ class Engine:
 
         For v, on the k-th road of its route: from pos on."""
         inter = road.end
-        if not inter.phases:
-            return 0.0
+        if not inter.phases and not (self.fastest and self._stops_at_end(road)):
+            # no stop here, but a turn off a street that doesn't stop still takes slowing down for, and a left turn a gap to go in
+            turn = self.net.next_roads[road.id][nr.id].type if self.fastest and inter.stop is not None else None
+            return {"turn_left": 4.0, "turn_right": 0.0}[turn] + 0.25 * self._free_speed(road) if turn in ("turn_left", "turn_right") else 0.0
         lanes = [l for l in road.lanes if nr in l.exits]
         if v and nr is v.route[k + 1]:
             lanes = [l for l in lanes if self._suits(l, v, k)] or lanes
         elif len(road.open) > 2 and len(lanes) > 1 and self.right_straight is not None and road.kind == "street":
             lanes = [l for l in lanes if l is not road.open[-1]]  # most go straight from a center lane
+        if not inter.phases:
+            free = self._free_speed(road)
+            roll = (road.length - max(pos, 0.0)) / free  # the line shrinks while v rolls up to it
+            wait = min((max(0.0, sum(u.pos > pos for u in self._occ.get(l, ())) * self._gap_at(l) - roll) + self._first_waits(l)
+                        for l in lanes), default=0.0)
+            wait += 5.0 * (self.net.next_roads[road.id][nr.id].type == "turn_left")  # it's the slowest to get a gap for
+            return wait + 0.45 * free  # and the time lost slowing down and speeding up
         cycle, best = sum(t for t, _ in inter.phases), math.inf
         for lane in lanes:
             ahead = sum(u.pos > pos for u in self._occ.get(lane, ()))
@@ -296,11 +309,50 @@ class Engine:
                 best = min(best, red * red / (2 * cycle) + greens * green + int(greens) * red)
         return best
 
+    def _stops_at_end(self, road):
+        """Must traffic at the end of road stop for a stop sign?"""
+        return road.end.stop == "all" or road.end.stop is not None and road.end.stop == road.axis
+
+    def _free_speed(self, road):
+        """How fast an empty road can be driven."""
+        return min(road.limit or math.inf, road.lanes[0].max_speed)
+
+    def _gap_at(self, lane):
+        """Seconds between vehicles leaving the line at this lane's stop sign, going by recent ones."""
+        gap, last, behind = self._gaps.get(lane, (4.0, self.time, False))
+        return max(gap, self.time - last) if behind else gap
+
+    def _first_waits(self, lane):
+        """Seconds the first in line stands at this lane's stop sign, going by recent ones: less and less so as time goes by."""
+        secs, seen = self._first.get(lane, (1.0, self.time))
+        return 1.0 + (secs - 1.0) * 0.5 ** ((self.time - seen) / 600)
+
+    def _left_stop(self, lane, v):
+        """The first vehicle in lane has gone from its stop sign."""
+        gap, last, behind = self._gaps.get(lane, (4.0, self.time, False))
+        if behind:
+            gap += 0.2 * (min(60.0, self.time - last) - gap)
+        stood = min(120.0, self.time - max(last, v.queued_at)) if v.queued is lane else 1.0
+        self._first[lane] = [0.7 * self._first_waits(lane) + 0.3 * stood, self.time]
+        occ = self._occ.get(lane, ())
+        self._gaps[lane] = [gap, self.time, len(occ) > 1 and occ[-1].pos - occ[-2].pos < 20]
+
+    def _secs_along(self, road):
+        """Seconds it takes to drive road now, not counting any wait at the end."""
+        if not self.fastest:
+            return road.length / road.lanes[0].max_speed
+        speed = self._free_speed(road)
+        if not road.end.phases and not self._stops_at_end(road):  # (lines at those are counted in _wait)
+            on = [u.speed for l in road.lanes for u in self._occ.get(l, ())]
+            if len(on) > 2:
+                speed = min(speed, max(1.5, sum(on) / len(on)))
+        return road.length / speed
+
     def _hop(self, a, b):
         """Seconds it takes to get from the start of the road with id a to the start of road b, judging by the lines now."""
         if (a, b) not in self._hops:
             road = self.net.roads[a]
-            self._hops[a, b] = road.length / road.lanes[0].max_speed + self._wait(road, self.net.roads[b])
+            self._hops[a, b] = self._secs_along(road) + self._wait(road, self.net.roads[b])
         return self._hops[a, b]
 
     def _quickest(self, a, b):
@@ -316,7 +368,7 @@ class Engine:
     def _reconsider(self, v, k, pos):
         """Have v, on the k-th road of its route, go another way if the lines now make that quicker."""
         road, goal = v.route[k], v.route[-1]
-        if not self.reroute or road is goal or not road.end.phases:
+        if not self.reroute or road is goal or not (road.end.phases or self.fastest and len(self.net.next_roads[road.id]) > 1):
             return
         ids = [r.id for r in v.route[k + 1:]]
         now = self._wait(road, v.route[k + 1], v, k, pos) + sum(map(self._hop, ids, ids[1:]))
@@ -348,8 +400,14 @@ class Engine:
             exits = {way[-1]} if way else exits
         for nr in sorted(exits, key=lambda r: r.id):
             try:
-                path = [nr.id] if nr is v.route[-1] else self._shortest(nr.id, v.route[-1].id)
-                rank = (0, len(path))
+                if self.fastest:
+                    secs, path = self._quickest(nr.id, v.route[-1].id)
+                    if not path:
+                        raise ValueError
+                    rank = (0, secs)
+                else:
+                    path = [nr.id] if nr is v.route[-1] else self._shortest(nr.id, v.route[-1].id)
+                    rank = (0, len(path))
             except ValueError:  # this way leads off the map: leave there instead
                 path, rank = self._way_off(nr, v.route[-1]), (1, 0)
             if best is None or rank < best[0]:
@@ -1016,6 +1074,8 @@ class Engine:
                 if v.d.length - v.pos > 2 * LANE_BY and self._suits(v.d, v, v.ri) and v.d.road.end.phases:
                     if self._line(v.d, v.pos) > 40:
                         self._reconsider(v, v.ri, v.pos)
+                elif self.fastest and not v.d.road.end.phases and v.d.length - v.pos > (2 * LANE_BY if self._line(v.d, v.pos) > 40 else 400):
+                    self._reconsider(v, v.ri, v.pos)  # (with nothing much ahead, only while there's plenty of road left to change lanes on)
         self._change_lanes()
         updates = [(v, *self._accel(v, lst, i)) for lst in self._occ.values() for i, v in enumerate(lst)]
         if self.wobble or self.sluggish:
@@ -1030,6 +1090,8 @@ class Engine:
             v.speed = ns
             v.pos += travel
             if ns < STOPPED and not v.d.is_link:
+                if v.queued is not v.d:
+                    v.queued_at = self.time
                 v.queued = v.d
             while v.pos >= v.d.length:
                 if not v.plan:
@@ -1039,6 +1101,8 @@ class Engine:
                 was, v.d = v.d, v.plan.pop(0)
                 if v.d.is_link:
                     rl = v.d.road_link
+                    if self.fastest and was.road.end.stop is not None:
+                        self._left_stop(was, v)
                     if v.stopped_for is rl and not rl.intersection.is_green(rl):
                         self.on_red.append((self.time + dt, (was.road.id, was.place)))
                         self.red_turns[was.road.id, was.place] += 1

@@ -83,6 +83,7 @@ def with_sliders(cfg, values):
 
 SHORTEST_LIGHT = 5  # s; however far down its dial is turned
 STOP_KINDS = {1: "all", 2: 1, 3: 0}  # page's code -> generator.grid's: all-way; two-way, north-south stops; east-west stops
+GUESS = 0.2  # how far off a driver's guess can be of the time each stretch of road takes
 NO_LEFT = {1: (0,), 2: (1,), 3: (0, 1)}  # page's code -> axes with no left turn: from east-west, north-south, both
 
 
@@ -96,6 +97,7 @@ class LiveEngine(Engine):
         super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
                          turn_speed=rd["turn_speed_mph"] * S.MPH, record=False)
         self.layout = cfg["map"]["layout"]  # 0 grid, 1 highway, 2 roundabout, 3 circle, 4 a design; changing it means new roads, so a new engine
+        self.fastest = self.layout == 4  # (on the others, distance and the lines at the lights are enough to go by)
         self.safe_entry = self.layout != 0  # (the grid's tests and timings predate this)
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
         self.wanted, self.barriers, self.turns = [], [], []
@@ -153,6 +155,13 @@ class LiveEngine(Engine):
 
     def _route_to(self, start, goal):
         """Roads from start to goal; if banned left turns cut goal off, to the reachable exit nearest it."""
+        if self.fastest:
+            # each driver guesses a little differently, or everyone setting off at about the same time would take the same way
+            guess = lambda a, b: self._hop(a, b) * self.arrivals.uniform(1 - GUESS, 1 + GUESS)
+            try:
+                return [self.net.roads[r] for r in self._shortest(start.id, goal.id, guess)]
+            except ValueError:
+                pass
         gx, gy = goal.end.point
         for x in [goal, *sorted(self.exits, key=lambda x: (x.end.point[0] - gx) ** 2 + (x.end.point[1] - gy) ** 2)]:
             try:

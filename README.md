@@ -154,6 +154,9 @@ start from under "Load a saved design".
 - The page says what's missing or wrong, and where. It runs only once that's fixed.
 - Designs are saved as files in the `designs` folder. Work you haven't saved is still there when you come back in the same browser.
 - Two ramp pairs facing each other with a bridge between, and an intersection either side of the highway, make an interchange.
+- Drivers take the way that looks fastest when they set off, going by speed limits, bends, turns, slow traffic, and the lines at
+  lights and stop signs. Each one's guess is up to 20% off. They think again at every new road, and switch if another way looks
+  at least 20 seconds quicker. (On the city grid they start out on the shortest way, and think again only on the way to a light.)
 - Drivers slow down for bends too tight for the speed limit. A road's tightest bend sets the pace for its whole length.
 - Shortcuts for now: intersections are square to the map (east-west and north-south); a road keeps the same lanes from one
   intersection to the next; no roundabouts, medians, added left-turn lanes or banned left turns in a design; and an
