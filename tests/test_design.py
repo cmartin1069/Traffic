@@ -73,6 +73,26 @@ class Driving(unittest.TestCase):
                         went = set(self.drive(e, 1500).values())
                         self.assertEqual(len(went), sides * (sides - 1))  # from every side to every other
 
+    def test_roads_that_cross_get_a_bridge(self):
+        d = {"pieces": [piece("a", "edge", -2000, 0, vph=900), piece("b", "edge", 2000, 0, vph=900), piece("c", "edge", -700, -1500, vph=900),
+                        piece("d", "edge", 700, 1500, vph=900)], "roads": [road("one", "a.0", "b.0"), road("two", "c.0", "d.0", lanes=3)]}
+        for over, wide in ((None, 12), ([["two", "one"]], 12), ([["one", "two"]], 8), ([["gone", "one"]], 12)):
+            net, bad, _ = D.build(D.clean({**d, "over": over} if over else d))
+            self.assertEqual(bad, [])
+            ((pts, half),) = net["bridges"]
+            self.assertEqual(half, wide + 1)  # the road on top's
+            self.assertAlmostEqual(sum(x for x, _ in pts) / len(pts), 0, delta=0.1)
+        went = set(self.drive(engine(d), 400).values())
+        self.assertEqual(went, {("a", "b"), ("b", "a"), ("c", "d"), ("d", "c")})  # no one changes road at a bridge
+
+    def test_over_one_and_under_the_next(self):
+        d = {"pieces": [piece("a", "edge", -2000, 0), piece("b", "edge", 2000, 0)], "roads": [road("main", "a.0", "b.0")]}
+        for k, x in enumerate((0, 70)):
+            d["pieces"] += [piece(f"n{k}", "edge", x, 1500), piece(f"s{k}", "edge", x, -1500)]
+            d["roads"].append(road(f"st{k}", f"n{k}.0", f"s{k}.0"))
+        self.assertEqual(problems({**d, "over": [["main", "st0"], ["main", "st1"]]}), "")
+        self.assertIn("right away under", problems({**d, "over": [["main", "st0"], ["st1", "main"]]}))
+
     def test_a_change_of_speed_limit_partway(self):
         d = example()
         next(r for r in d["roads"] if r["id"] == "r2")["mph"] = 45
@@ -102,7 +122,14 @@ class Checking(unittest.TestCase):
         x = crossroads()
         x["pieces"] += [piece("f", "edge", -1500, 700), piece("g", "edge", 1500, 700)]
         x["roads"].append(road("over", "f.0", "g.0"))
-        self.assertIn("cross or overlap", problems(x))
+        self.assertEqual(problems(x), "")  # they cross squarely: a bridge
+        x["pieces"][-1]["y"] = x["pieces"][-2]["y"] = 80
+        self.assertIn("too close to an intersection", problems(x))
+        slant = {"pieces": [piece("a", "edge", -2000, 0), piece("b", "edge", 2000, 0), piece("c", "edge", -2000, -400), piece("d", "edge", 2000, 400)],
+                 "roads": [road("one", "a.0", "b.0"), road("two", "c.0", "d.0")]}
+        self.assertIn("too sharp an angle", problems(slant))
+        slant["pieces"][2]["y"] = slant["pieces"][3]["y"] = 30
+        self.assertIn("overlap", problems(slant))
         close = crossroads()
         close["pieces"][1]["x"] = 150
         self.assertIn("too short", problems(close))

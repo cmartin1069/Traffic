@@ -9,6 +9,8 @@ A design is {"name", "pieces", "roads"}, in feet, x to the east and y to the nor
 - off, on, pair: ramps on a highway, both ways of which run through the piece. Facing dir, with the "outer" port behind and the
   "inner" port (RAMP_LONG ahead) in front: "off" has an off-ramp on the right, for traffic going that way (port "off");
   "on" has an on-ramp on the left, for traffic coming the other way (port "on"), with a merge lane merge feet long; "pair" has both.
+Where two roads (or a road and a ramp piece) cross without a piece between them, there's a bridge. "over" says which is on top, as
+[id on top, id below] pairs; for a pair that isn't listed, it's the later one in the design, pieces coming before roads.
 Each road is {"id", "a": [piece, port], "b": [piece, port], "kind", "lanes" (each way), "mph"}. Roads are two-way, except ramps.
 """
 import json
@@ -16,7 +18,7 @@ import math
 import os
 import re
 
-from .geometry import offset
+from .geometry import offset, trim
 from .roadnet import into_lanes, turn_lanes
 
 FT, MPH = 0.3048, 0.44704
@@ -25,6 +27,7 @@ STUB = 100.0  # ft; the ports of an intersection or bridge are this far from its
 RAMP_LONG, RAMP_OUT = 800.0, 100.0  # ft; a ramp's own first or last stretch: along the highway, and out from the middle of it
 TAPER = 300.0  # ft; a merge lane narrows to nothing over this far
 SIDEWAYS = 3.0  # m/s^2; the sideways pull drivers accept in a bend
+SLANT = 0.5  # sine of the sharpest angle at which one road can go over another
 SHORTEST = 30.0  # m; of any road, between intersections
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "designs")
 PORTS = {"edge": ["0"], "cross": list("0123"), "bridge": list("0123"), "off": ["outer", "inner", "off"],
@@ -74,7 +77,11 @@ def clean(d):
         ids.add(ident(r["id"]))
         roads.append({"id": r["id"], "a": ends[0], "b": ends[1], "kind": road_kind(ends, r.get("kind")),
                       "lanes": int(num(r.get("lanes", 2), 1, 4)), "mph": num(r.get("mph", 40), 10, 80)})
-    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads}
+    over = {}
+    for a, b in d.get("over", [])[:1000]:
+        if isinstance(a, str) and isinstance(b, str) and a != b and {a, b} <= ids | set(kinds):
+            over[frozenset((a, b))] = [a, b]
+    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads, "over": list(over.values())}
 
 
 def road_kind(ends, wanted):
@@ -144,14 +151,27 @@ def tightest(pts):
     return best
 
 
-def crosses(one, two):
-    """Do two lines of points cross?"""
+def crossings(one, two):
+    """Where two lines of points cross: [(point, how far along each line, each line's direction there)]."""
     side = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
     if max(x for x, _ in one) < min(x for x, _ in two) or max(x for x, _ in two) < min(x for x, _ in one) \
             or max(y for _, y in one) < min(y for _, y in two) or max(y for _, y in two) < min(y for _, y in one):
-        return False
-    return any(side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
-               for a, b in zip(one, one[1:]) for c, d in zip(two, two[1:]))
+        return []
+    out, s1 = [], 0.0
+    for a, b in zip(one, one[1:]):
+        s2, long1 = 0.0, math.dist(a, b)
+        for c, d in zip(two, two[1:]):
+            long2 = math.dist(c, d)
+            p, q, u, v = side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)
+            if p != q and u != v and p * q <= 0 and u * v <= 0:
+                t, w = u / (u - v), p / (p - q)
+                at = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                if not any(math.dist(at, o[0]) < 0.01 for o in out):  # (once, when they cross right at a corner of one)
+                    out.append((at, s1 + t * long1, s2 + w * long2, ((b[0] - a[0]) / long1, (b[1] - a[1]) / long1),
+                                ((d[0] - c[0]) / long2, (d[1] - c[1]) / long2)))
+            s2 += long2
+        s1 += long1
+    return out
 
 
 # ------------------------------------------------------------ building the road network
@@ -331,20 +351,12 @@ def build(d, yellow=3.0):
                 w = LANE * r["lanes"]
                 lines.append((r["id"], {s[0], t[0]}, before + pts + after, 0.0 if r["kind"] == "ramp" else w, w))
 
-    # roads on top of each other
-    flagged = set()
-    for k, (on1, near1, pts1, l1, r1) in enumerate(lines):
-        for on2, near2, pts2, l2, r2 in lines[k + 1:]:
-            if on1 == on2 or (on1, on2) in flagged:
-                continue
-            if near1 & near2:  # they meet at a piece: do they cross anywhere else?
-                hit = crosses(shorter(pts1), shorter(pts2))
-            else:
-                hit = any(crosses(offset(pts1, x / FT), offset(pts2, y / FT)) for x in (-l1, r1) for y in (-l2, r2))
-            if hit:
-                flagged.add((on1, on2))
-                bad(on2, "These roads cross or overlap. Put an intersection or a bridge where they meet, or move them apart.")
-                problems[-1]["also"] = on1
+    decks, flagged = bridges(d, at, lines), set()
+    for on1, on2, what in decks.pop():
+        if frozenset((on1, on2)) not in flagged:
+            flagged.add(frozenset((on1, on2)))
+            bad(on2, what)
+            problems[-1]["also"] = on1
     if problems:
         return None, problems, notes
 
@@ -424,13 +436,69 @@ def build(d, yellow=3.0):
             bad(r["startIntersection"], "Traffic coming in here has no way off the map. Join its road up to another map edge.")
     if problems:
         return None, problems, notes
-    bridges = []
+    return {"intersections": [{k: v for k, v in n.items() if k != "through"} for n in nodes.values()], "roads": roads,
+            "bridges": [[[[round(c, 2) for c in q] for q in b["pts"]], b["half"] + 1] for b in decks]}, [], notes
+
+
+def bridges(d, at, lines):
+    """Every bridge, in metres: {"at": its middle, "reach": from there to its ends, "pts": the line along it, "half": its road's half
+    width, "top", "below": ids}. Then, last in the list, what's wrong where roads can't cross: [(id, id, text)]."""
+    out, wrong = [], []
     for p in d["pieces"]:
         if p["type"] == "bridge" and all((p["id"], k) in at for k in "0123"):
+            o, (x, y) = p["over"], (p["x"] * FT, p["y"] * FT)
             half = [LANE * at[p["id"], k]["lanes"] for k in "01"]  # of the east-west road, of the north-south one
-            bridges.append([p["x"] * FT, p["y"] * FT, p["over"], half[1 - p["over"]] + 4, half[p["over"]] + 1])
-    return {"intersections": [{k: v for k, v in n.items() if k != "through"} for n in nodes.values()], "roads": roads,
-            "bridges": bridges}, [], notes
+            reach, (u, v) = half[1 - o] + 4, WAY[o]
+            out.append({"at": (x, y), "reach": reach, "pts": [(x - u * reach, y - v * reach), (x + u * reach, y + v * reach)], "half": half[o],
+                        "top": {at[p["id"], str(k)]["id"] for k in (o, o + 2)}, "below": {at[p["id"], str(k)]["id"] for k in (1 - o, 3 - o)}})
+    metres = lambda pts: [(x * FT, y * FT) for x, y in pts]
+    length = lambda pts: sum(map(math.dist, pts, pts[1:]))
+    over = {tuple(o) for o in d.get("over", [])}
+    room = {p["id"]: max(12.0, LANE * max([at[p["id"], k]["lanes"] for k in "0123" if (p["id"], k) in at]) + 8.0)
+            for p in d["pieces"] if p["type"] == "cross"}  # an intersection's own size
+    spots = {p["id"]: (p["x"] * FT, p["y"] * FT) for p in d["pieces"]}
+    for k, (on1, near1, pts1, l1, r1) in enumerate(lines):
+        for on2, near2, pts2, l2, r2 in lines[k + 1:]:
+            if on1 == on2:
+                continue
+            if near1 & near2:  # they meet at a piece: do they cross anywhere else?
+                a, b, h1, h2 = metres(shorter(pts1)), metres(shorter(pts2)), max(l1, r1), max(l2, r2)
+                edges = []
+            else:
+                a, b = metres(pts1), metres(pts2)
+                edges = [q for x in (-l1, r1) for y in (-l2, r2) for q in crossings(offset(a, x), offset(b, y))]
+                a, b, h1, h2 = offset(a, (r1 - l1) / 2), offset(b, (r2 - l2) / 2), (l1 + r1) / 2, (l2 + r2) / 2
+            here = []
+            for spot, s1, s2, w1, w2 in crossings(a, b):
+                sin, cos = abs(w1[0] * w2[1] - w1[1] * w2[0]), abs(w1[0] * w2[0] + w1[1] * w2[1])
+                if sin < SLANT:
+                    wrong.append((on1, on2, "These roads cross at too sharp an angle for a bridge. Move one so they cross more squarely."))
+                    here = None
+                    break
+                first = (on1, on2) in over
+                (ht, st, line), (hb, sb, low) = ((h1, s1, a), (h2, s2, b)) if first else ((h2, s2, b), (h1, s1, a))
+                reach, under = (hb + ht * cos) / sin + 4, (ht + hb * cos) / sin + 4
+                if min(st, length(line) - st) < reach or min(sb, length(low) - sb) < under \
+                        or any(math.dist(spot, spots[i]) < size + reach for i, size in room.items()):
+                    wrong.append((on1, on2, "These roads cross too close to an intersection, or to the end of a road, for a bridge. Move the crossing "
+                                            "farther away."))
+                    here = None
+                    break
+                here.append({"at": spot, "reach": reach, "pts": trim(line, st - reach, length(line) - st - reach), "half": ht,
+                             "top": {on1 if first else on2}, "below": {on2 if first else on1}})
+            if here is None:
+                continue
+            if any(all(math.dist(q[0], b["at"]) > math.hypot(b["reach"], b["half"]) * 1.5 for b in here) for q in edges):
+                wrong.append((on1, on2, "These roads overlap. Move them apart, or make one cross right over the other."))
+                continue
+            out += here
+    for k, one in enumerate(out):  # a road can't be over one and under another at once
+        for two in out[k + 1:]:
+            both = one["top"] & two["below"] or one["below"] & two["top"]
+            if both and math.dist(one["at"], two["at"]) < one["reach"] + two["reach"]:
+                wrong.append((min(both), min((one["top"] | one["below"] | two["top"] | two["below"]) - both),
+                              "This road goes over one road and right away under another. Move the crossings farther apart, or put it over both or under both."))
+    return out + [wrong]
 
 
 def shorter(pts):

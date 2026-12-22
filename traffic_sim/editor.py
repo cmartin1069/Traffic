@@ -27,7 +27,7 @@ button:disabled{opacity:.45;cursor:default}
 SCRIPT = r"""
 // ------------------------------------------------------------ the design editor. Lengths are in feet, y to the north
 const TYPES={cross:['Intersection','A street intersection, with lights or stop signs. Roads can join on all four sides.'],
-  bridge:['Bridge','Two roads cross here without meeting.'],
+  bridge:['Bridge','Two roads cross here without meeting. You rarely need one: roads that cross get a bridge by themselves.'],
   pair:['Ramp pair','An off-ramp for traffic going one way and an on-ramp for traffic going the other way. Two pairs facing each other, with a bridge between, make an interchange.'],
   off:['Off-ramp','Leaves the right-hand side of a highway.'],on:['On-ramp','Joins the right-hand side of a highway, with a merge lane.'],
   edge:['Map edge','Where traffic comes in and leaves.']};
@@ -66,6 +66,50 @@ function wholeRoad(r){  // the road r is part of: on through bridges and past ra
   for(const s of out)for(const [id,k] of [s.a,s.b]){const p=piece(id);if(p.type==='cross'||p.type==='edge'||k==='off'||k==='on')continue;
     const t=joined(id,across(p,k));if(t&&!out.includes(t))out.push(t)}
   return out}
+// --- roads that cross with no piece between them: a bridge, as in design.bridges
+function meets(one,two){  // where two lines cross: [point, how far along each, each one's direction there]
+  const side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),out=[];let s1=0;
+  for(const i of [0,1])if(Math.max(...one.map(q=>q[i]))<Math.min(...two.map(q=>q[i]))||Math.max(...two.map(q=>q[i]))<Math.min(...one.map(q=>q[i])))return out;
+  for(let i=1;i<one.length;i++){const a=one[i-1],b=one[i],L1=near(a,b);let s2=0;
+    for(let j=1;j<two.length;j++){const c=two[j-1],d=two[j],L2=near(c,d),p=side(a,b,c),q=side(a,b,d),u=side(c,d,a),v=side(c,d,b);
+      if(p!==q&&u!==v&&p*q<=0&&u*v<=0){const t=u/(u-v),w=p/(p-q),at=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+        if(!out.some(o=>near(o[0],at)<.1))out.push([at,s1+t*L1,s2+w*L2,[(b[0]-a[0])/L1,(b[1]-a[1])/L1],[(d[0]-c[0])/L2,(d[1]-c[1])/L2]])}
+      s2+=L2}
+    s1+=L1}
+  return out}
+function between(pts,from,to){  // the part of a line this far along it
+  const out=[];let s=0;const at=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=near(a,b);if(!n)continue;
+    if(s+n>from&&s<to){if(!out.length)out.push(at(a,b,Math.max(0,(from-s)/n)));out.push(at(a,b,Math.min(1,(to-s)/n)))}s+=n}
+  return out}
+const trimmed=pts=>{const n=pts.reduce((s,q,i)=>s+(i?near(q,pts[i-1]):0),0);return between(pts,Math.min(4,n*.4),n-Math.min(4,n*.4))};
+let crossKey='',crossList=[];
+function crossings(){const key=JSON.stringify([ed.d.pieces,ed.d.roads,ed.d.over]);if(key===crossKey)return crossList;crossKey=key;crossList=[];
+  const lines=[];
+  for(const p of ed.d.pieces)if(ramps(p)){const s=rampShapes(p);for(const [pts,n,two] of [[s.main,s.n,1],[s.off,.5,0],[s.on,.5,0]])if(pts)lines.push({id:p.id,by:[p.id],pts,half:n*LANE,two})}
+  for(const r of ed.d.roads){const ramp=r.kind==='ramp',pts=roadPoints(r);
+    lines.push({id:r.id,by:[r.a[0],r.b[0]],raw:pts,pts:ramp?beside(pts,r.lanes*LANE/2):pts,half:r.lanes*LANE/(ramp?2:1),two:!ramp})}
+  lines.forEach((a,i)=>{for(const b of lines.slice(i+1)){if(a.id===b.id)continue;
+    const meet=a.by.some(x=>b.by.includes(x));let n=0;
+    for(const [at,s1,s2,w1,w2] of meet?meets(trimmed(a.raw||a.pts),trimmed(b.raw||b.pts)):meets(a.pts,b.pts)){
+      const first=(ed.d.over||[]).some(o=>o[0]===a.id&&o[1]===b.id),sin=Math.max(.3,Math.abs(w1[0]*w2[1]-w1[1]*w2[0])),cos=Math.abs(w1[0]*w2[0]+w1[1]*w2[1]),
+        [top,low,s]=first?[a,b,s1]:[b,a,s2],reach=(low.half+top.half*cos)/sin+4/FT;
+      crossList.push({key:`x:${a.id}:${b.id}:${n++}`,at,top:top.id,low:low.id,pts:between(top.pts,s-reach,s+reach),half:top.half,two:top.two,
+        flat:Math.abs(w1[0])>=Math.abs(w2[0])?a.id:b.id,dirs:{[a.id]:w1,[b.id]:w2}})}}});
+  return crossList}
+const crossUnder=m=>crossings().find(c=>near(m,px(c.at))<Math.max(12,c.half*FT*scale));
+function crossName(c,id){const r=byId(ed.d.roads,id);return (c.flat===id?'East-west ':'North-south ')+(r?r.kind:'highway')}
+function setOver(top,low){ed.d.over=(ed.d.over||[]).filter(o=>!(o.includes(top)&&o.includes(low)));ed.d.over.push([top,low])}
+const canMeet=c=>[c.top,c.low].every(id=>{const r=byId(ed.d.roads,id);return r&&r.kind!=='ramp'});
+function makeMeet(c){  // an intersection where two roads cross, each cut in two
+  const p=addPiece('cross',...c.at);
+  for(const id of [c.top,c.low]){const r=byId(ed.d.roads,id),w=c.dirs[id],[from,to]=c.flat===id?(w[0]>0?['2','0']:['0','2']):(w[1]>0?['3','1']:['1','3']);
+    const rest={...r,id:newId(ed.d.roads,'r'),a:[p.id,to],b:r.b};r.b=[p.id,from];ed.d.roads.push(rest);
+    for(const o of [...(ed.d.over||[])])if(o.includes(id))ed.d.over.push(o.map(x=>x===id?rest.id:x))}
+  ed.sel=p.id}
+function crossField(label,c,names){  // names: what to call [the first choice, the second], for these roads on top
+  const s=document.createElement('select');for(const [id,t] of names)s.add(new Option(t,id));if(canMeet(c))s.add(new Option('Make it an intersection','meet'));
+  s.value=c.top;s.onchange=()=>{const v=s.value;change(()=>{if(v==='meet')return makeMeet(c);setOver(v,v===c.top?c.low:c.top)})};field(label,s)}
 // --- the map
 const px=q=>[X(q[0]*FT),Y(q[1]*FT)],feet=(x,y)=>[((x-W/2)/scale+cx)/FT,(cy-(y-H/2)/scale)/FT],snap=v=>Math.round(v/SNAP)*SNAP;
 function portSpot(p,k){  // where a port is drawn: never so close to the next one that they can't be told apart
@@ -89,6 +133,7 @@ function remember(){ed.undo.push(JSON.stringify(ed.d));if(ed.undo.length>100)ed.
 function change(f){remember();f();changed()}
 let checking=0;
 function changed(){for(const r of ed.d.roads){r.kind=kindOf([r.a,r.b],r.kind)}
+  ed.d.over=(ed.d.over||[]).filter(o=>o.every(id=>piece(id)||byId(ed.d.roads,id)));  // (so a new road can't inherit an old one's place)
   try{localStorage.setItem('traffic-design',JSON.stringify(ed.d))}catch(e){}
   ed.sure=false;panel();clearTimeout(checking);checking=setTimeout(check,250)}
 async function check(){const was=JSON.stringify(ed.d);
@@ -105,10 +150,11 @@ function addRoad(a,b){
   const r={id:newId(ed.d.roads,'r'),a,b,kind,lanes:kind==='highway'?3:kind==='ramp'?1:2,mph:kind==='highway'?65:kind==='ramp'?45:40};
   if(like&&kind!=='ramp'&&(kind===like.kind||kind==='street'))Object.assign(r,{kind:like.kind,lanes:like.lanes,mph:like.mph});
   ed.d.roads.push(r);return r}
-function remove(){const id=ed.sel;if(!id)return;change(()=>{ed.sel=null;
+function remove(){const id=ed.sel;if(!piece(id)&&!byId(ed.d.roads,id))return;change(()=>{ed.sel=null;
   ed.d.pieces=ed.d.pieces.filter(p=>p.id!==id);ed.d.roads=ed.d.roads.filter(r=>r.id!==id&&r.a[0]!==id&&r.b[0]!==id)})}
 function undo(){if(ed.undo.length){ed.d=JSON.parse(ed.undo.pop());ed.sel=null;$('edname').value=ed.d.name;changed()}}
-function turn(){const p=piece(ed.sel);if(p&&ramps(p))change(()=>p.dir=(p.dir+1)%4);else if(p&&p.type==='bridge')change(()=>p.over=1-p.over)}
+function turn(){const p=piece(ed.sel);if(p&&ramps(p))change(()=>p.dir=(p.dir+1)%4);else if(p&&p.type==='bridge')change(()=>p.over=1-p.over);
+  const c=crossings().find(c=>c.key===ed.sel);if(c)change(()=>setOver(c.low,c.top))}
 function finishRoad(m){  // let go of a road being drawn
   const {p,k}=ed.act.from,start=portSpot(p,k);if(near(m,start)<15)return;
   let to=portUnder(m);
@@ -127,7 +173,7 @@ cv.addEventListener('mousedown',e=>{if(!ed.on)return;e.stopImmediatePropagation(
   const port=portUnder(m),p=pieceUnder(m),open=port&&!joined(port.p.id,port.k);
   if(open&&(port.p.type!=='edge'||!e.shiftKey)&&!(p&&p!==port.p&&near(m,px([p.x,p.y]))<port.d)&&!(port.p.type!=='edge'&&near(m,px([port.p.x,port.p.y]))<port.d)){ed.act={kind:'road',from:port};ed.sel=port.p.id}
   else if(p){ed.sel=p.id;ed.act={kind:'move',p,by:[p.x-f[0],p.y-f[1]],was:JSON.stringify(ed.d),x:p.x,y:p.y}}
-  else{const r=roadUnder(m);ed.sel=r?r.id:null;ed.act={kind:'pan',m}}
+  else{const c=crossUnder(m),r=roadUnder(m);ed.sel=c?c.key:r?r.id:null;ed.act={kind:'pan',m}}
   panel()},true);
 addEventListener('mousemove',e=>{if(!ed.on)return;const m=ed.mouse=at(e),a=ed.act;if(!a)return;
   if(a.kind==='pan'){cx-=(m[0]-a.m[0])/scale;cy+=(m[1]-a.m[1])/scale;a.m=m}
@@ -138,7 +184,7 @@ addEventListener('mouseup',e=>{if(!ed.on||!ed.act)return;const a=ed.act;
   ed.act=null},true);
 for(const t of ['mousemove','click','dblclick'])cv.addEventListener(t,e=>{if(!ed.on)return;
   if(t==='mousemove')cv.style.cursor=ed.tool?'crosshair':ed.act?'grabbing':overWhat(at(e));e.stopImmediatePropagation()},true);
-function overWhat(m){const q=portUnder(m);return q&&!joined(q.p.id,q.k)?'crosshair':pieceUnder(m)||roadUnder(m)?'pointer':'grab'}
+function overWhat(m){const q=portUnder(m);return q&&!joined(q.p.id,q.k)?'crosshair':pieceUnder(m)||crossUnder(m)||roadUnder(m)?'pointer':'grab'}
 addEventListener('keydown',e=>{if(!ed.on||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==='Delete'||e.key==='Backspace')remove();
   else if(e.key==='Escape'){ed.tool=null;ed.act=null;ed.sel=null;panel()}
@@ -189,6 +235,9 @@ function drawEditor(){
       else if(p.type==='edge'){ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle=tint(p.id,'#2a7d53');ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=sel?'#fff':'#3dd68c';ctx.stroke();
         ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#e4e6ea';ctx.fillText(outOnly(p)?'way out':p.vph.toLocaleString()+'/hr in',x,y-15)}
       else if(!joined(p.id,'0')&&!joined(p.id,'1')){ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#e4e6ea';ctx.fillText('bridge',x,y+34)}}}
+  for(const c of crossings()){const r=byId(ed.d.roads,c.top),w=wide(2*c.half/LANE,c.two?4:3),rail=Math.max(5,3*scale),on=c.key===ed.sel;  // bridges, railings and all
+    line(c.pts,w+rail,on?'#fff':'#9aa3b2');const color=on?'#2f6fb5':tint(c.top,!r||r.kind==='highway'?'#434b58':r.kind==='ramp'?'#4a4560':'#363d47');
+    if(c.two)twoWay(c.pts,Math.round(c.half/LANE),color);else line(c.pts,w,color)}
   const drawing=ed.act&&ed.act.kind==='road';
   for(const p of ed.d.pieces)for(const k of PORTS[p.type])if(!joined(p.id,k)&&(p.type!=='edge'||drawing)){const [x,y]=portSpot(p,k),on=ed.mouse&&near(ed.mouse,[x,y])<13;
     ctx.beginPath();ctx.arc(x,y,on?8:6,0,7);ctx.fillStyle=k==='off'||k==='on'?'#c084fc':k==='inner'||k==='outer'?'#ffd60a':'#4ea1ff';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke()}
@@ -202,7 +251,7 @@ function drawEditor(){
 // --- the panel
 const outOnly=p=>{const r=joined(p.id,'0');return !!r&&r.kind==='ramp'&&(r.a[1]==='off'||r.b[1]==='off')};  // an off-ramp only leads out here
 function hint(t){$('edhint').textContent=t||(ed.tool?`${TYPES[ed.tool][1]} Click the map to place it. Esc: never mind.`:
-  'Click a piece above, then the map. Drag from a colored dot to another to join them with a road; let go on empty map to end it at a map edge. Drag a piece to move it, or the map to pan. Scroll to zoom.')}
+  'Click a piece above, then the map. Drag from a colored dot to another to join them with a road; let go on empty map to end it at a map edge. Roads that cross get a bridge: click it to say which is on top, or to make it an intersection. Drag a piece to move it, or the map to pan. Scroll to zoom.')}
 function field(label,make){const l=document.createElement('label');l.className='f';l.append(label,make);$('edprops').append(l)}
 function number(label,o,key,lo,hi,step,then){const i=document.createElement('input');Object.assign(i,{type:'number',min:lo,max:hi,step,value:o[key]});
   i.onchange=()=>{const v=Math.min(hi,Math.max(lo,Math.round(+i.value)||0));change(()=>{o[key]=v;if(then)then(v)})};field(label,i)}
@@ -236,6 +285,11 @@ function panel(){
     number('Speed limit, mph',r,'mph',10,80,5);
     if(ed.notes[r.id])note(`Its bend is too tight for that: drivers will do about ${ed.notes[r.id]} mph.`);
     buttons();if(all.length>1&&all.some(s=>s.mph!==r.mph))act('Same speed all along',()=>change(()=>all.forEach(s=>s.mph=r.mph)));act('Delete',remove)}
+  for(const c of crossings()){
+    if(c.key===ed.sel){const h=document.createElement('h2');h.textContent='Selected: bridge';box.append(h);
+      crossField('On top',c,[c.flat,c.flat===c.top?c.low:c.top].map(id=>[id,crossName(c,id)]));note('The road on top is shown in blue. R swaps them.')}
+    else if(r&&(c.top===r.id||c.low===r.id)){const o=c.top===r.id?c.low:c.top;
+      crossField(`Where it crosses the ${crossName(c,o).toLowerCase()}`,c,[[r.id,'This road on top'],[o,'This road underneath']])}}
   const todo=ed.problems.filter(q=>q.todo),wrong=ed.problems.filter(q=>!q.todo),n=wrong.length;
   $('edstate').textContent=n?`To fix before it can run (${n})`:todo.length?'Not finished yet':'Ready to run';$('edrun').disabled=!!ed.problems.length;
   $('edproblems').textContent='';
@@ -253,7 +307,7 @@ function list(){const s=$('edload');s.textContent='';s.add(new Option(ed.saved.l
 $('edload').onchange=()=>{const d=ed.saved[$('edload').value];$('edload').value='';if(!d)return;
   remember();ed.d=JSON.parse(JSON.stringify(d));ed.from=d.name;ed.sel=ed.tool=null;$('edname').value=d.name;$('edsaved').textContent='';changed();fit()};
 $('edname').oninput=()=>{ed.d.name=$('edname').value;$('edsaved').textContent='';changed()};
-$('ednew').onclick=()=>{change(()=>{ed.d={name:'',pieces:[],roads:[]};ed.sel=null;ed.from=''});$('edname').value='';$('edsaved').textContent='';fit()};
+$('ednew').onclick=()=>{change(()=>{ed.d={name:'',pieces:[],roads:[],over:[]};ed.sel=null;ed.from=''});$('edname').value='';$('edsaved').textContent='';fit()};
 $('edundo').onclick=undo;
 for(const [t,[label,about]] of Object.entries(TYPES)){const b=document.createElement('button');b.textContent=label;b.title=about;b.dataset.type=t;
   b.onclick=()=>{ed.tool=ed.tool===t?null:t;panel()};$('edtools').append(b)}

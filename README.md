@@ -145,6 +145,9 @@ start from under "Load a saved design".
   on-ramp for the other), a single off-ramp or on-ramp, or a map edge. Pieces line up to a 100 ft grid.
 - Drag from one colored dot to another to join them with a road. Let go on empty map to end the road at a new map edge.
   Roads curve to fit. Drag a piece to move it and its roads come along.
+- Roads that cross get a bridge by themselves. Click the bridge, or either road, to say which is on top or to make it an
+  intersection instead. An intersection moves to the nearest grid point, and the roads bend to meet it squarely. A bridge
+  needs roads that cross at 30 degrees or more, with some room before the next intersection.
 - Click a piece or road to change it: lights or stop signs, lanes, speed limit, merge lane, which road is on top. R turns
   a ramp piece, Delete removes, Ctrl+Z undoes. Changing a road's lanes changes them all along it, past ramps and bridges.
 - Each map edge has the vehicles an hour coming in, and how popular it is as a place to go compared with the others.

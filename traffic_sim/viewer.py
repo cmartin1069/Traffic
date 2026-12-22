@@ -50,10 +50,10 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
-  for(const [x,y,ns,along,out] of D.bridges||[]){const a=(ns?out:along)*scale,b=(ns?along:out)*scale;  // the road on top, and its railings
-    ctx.fillStyle='#343a44';ctx.fillRect(X(x)-a,Y(y)-b,2*a,2*b);ctx.strokeStyle='#9aa3b2';ctx.lineWidth=Math.max(1,.5*scale);ctx.beginPath();
-    for(const s of [-1,1]){if(ns){ctx.moveTo(X(x)+s*a,Y(y)-b);ctx.lineTo(X(x)+s*a,Y(y)+b)}else{ctx.moveTo(X(x)-a,Y(y)+s*b);ctx.lineTo(X(x)+a,Y(y)+s*b)}}ctx.stroke()}
-  const below=(x,y,h)=>(D.bridges||[]).some(([u,v,ns,along,out])=>Math.abs(x-u)<(ns?out:along)&&Math.abs(y-v)<(ns?along:out)&&Math.abs(Math.sin(h))>.7==!ns);
+  for(const [w,c] of [[Math.max(2,scale),'#9aa3b2'],[0,'#343a44']])for(const [pts,half] of D.bridges||[]){  // railings, then the road on top
+    ctx.strokeStyle=c;ctx.lineWidth=2*half*scale+w;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y)));ctx.stroke()}
+  const below=(x,y,h)=>(D.bridges||[]).some(([pts,half])=>{for(let i=1;i<pts.length;i++){const [u,v]=pts[i-1],dx=pts[i][0]-u,dy=pts[i][1]-v,n=Math.hypot(dx,dy)||1,
+    s=((x-u)*dx+(y-v)*dy)/n;if(s>=-1&&s<=n+1&&Math.abs((x-u)*dy-(y-v)*dx)/n<half&&Math.abs(Math.sin(h)*dx-Math.cos(h)*dy)/n>.35)return true}return false});
   for(const [n,start,from,to] of D.barriers||[]){  // closed stretches of lane (live page); start is null for a whole block
     ctx.strokeStyle='#ff5fd2';ctx.setLineDash(start===null?[7,5]:[]);stretch(D.lanes[n],from,to)}
   ctx.setLineDash([]);
