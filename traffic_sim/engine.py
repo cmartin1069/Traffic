@@ -223,7 +223,8 @@ class Engine:
         """If v goes straight at the end of the k-th road of its route, decide whether it does so from
         the right lane, holding up right turns, so that `right_straight` of such vehicles do."""
         if self.right_straight is None or v.route[k].kind != "street" or k in v.side or self._move(v, k) != "go_straight" or len(v.route[k].open) < 3 \
-                or v.route[k].end.opening:  # (straight on past a gap in the median: any lane)
+                or v.route[k].end.opening \
+                or sum(v.route[k + 1] in l.exits for l in v.route[k].open) < 2:  # (straight on past a gap in the median: any lane)
             return
         count = self.right_lane[v.route[k].id]
         if count[1] > 40:  # go by recent traffic
@@ -350,7 +351,7 @@ class Engine:
                 path = [nr.id] if nr is v.route[-1] else self._shortest(nr.id, v.route[-1].id)
                 rank = (0, len(path))
             except ValueError:  # this way leads off the map: leave there instead
-                path, rank = [nr.id], (1, 0)
+                path, rank = self._way_off(nr, v.route[-1]), (1, 0)
             if best is None or rank < best[0]:
                 best = (rank, path)
         if best:
@@ -360,6 +361,10 @@ class Engine:
             v.side = {}
             v.plan, v.stuck = self._plan(v), 0.0
             self.missed_turns += 1
+
+    def _way_off(self, road, goal):
+        """The ids of the roads a driver on road takes once there's no way left to goal."""
+        return [road.id]
 
     # ------------------------------------------------------------ lane changing
     def set_barriers(self, barriers):
@@ -1085,7 +1090,7 @@ class Engine:
 
     def _shown(self):
         """Intersections drawn on the map."""
-        return [i for i in self.net.intersections.values() if not i.virtual and not i.opening and i.road_links]
+        return [i for i in self.net.intersections.values() if not i.virtual and not i.opening and not i.hidden and i.road_links]
 
     def per_minute(self):
         """Vehicles per minute through each intersection on the map, over the last 5 minutes."""

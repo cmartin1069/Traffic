@@ -13,11 +13,13 @@ import webbrowser
 from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import design as designs
 from . import settings as S
 from .engine import REACTION, RECENT, SLOWER, STOPPED, Engine, Vehicle
 from .generator import grid
 from .generator import circle, highway, roundabout
 from .roadnet import UTURN_SPEED, RoadNet
+from . import editor
 from .viewer import CANVAS
 
 # settings section, key, label, min, max, step, unit, group
@@ -28,7 +30,7 @@ SLIDERS = [
     ("signals", "through_green_seconds", "Green light", 10, 90, 1, " sec", "Traffic lights"),
     ("signals", "left_turn_green_seconds", "Left-turn arrow", 5, 40, 1, " sec", "Traffic lights"),
     ("signals", "left_turn_timing", "Left-turn timing", 0, 2, 1, "", "Left-turn timing (restarts the traffic)"),
-    ("map", "layout", "Layout", 0, 3, 1, "", "Layout"),  # shown as a menu, not a slider
+    ("map", "layout", "Layout", 0, 4, 1, "", "Layout"),  # shown as a menu, not a slider
     ("highway", "vehicles_per_hour", "Vehicles per hour, coming on at each end", 0, 7000, 50, "", "Highway traffic"),
     ("highway", "ramp_vehicles_per_hour", "Vehicles per hour, each on-ramp", 0, 1500, 25, "", "Highway traffic"),
     ("highway", "exit_percent", "Traffic taking each off-ramp", 0, 50, 1, "%", "Highway traffic"),
@@ -87,11 +89,13 @@ NO_LEFT = {1: (0,), 2: (1,), 3: (0, 1)}  # page's code -> axes with no left turn
 class LiveEngine(Engine):
     """Engine whose traffic arrives as it runs and whose settings can change mid-run."""
 
-    def __init__(self, cfg, seed=None):
+    def __init__(self, cfg, seed=None, roadnet=None):
+        """roadnet: for layout 4, the roads of a design (see design.build)."""
+        self.design = roadnet
         sim, rd = cfg["simulation"], cfg["roads"]
         super().__init__(roadnet=self._roads(cfg), interval=sim["time_step_seconds"], seed=sim["random_seed"] if seed is None else seed,
                          turn_speed=rd["turn_speed_mph"] * S.MPH, record=False)
-        self.layout = cfg["map"]["layout"]  # 0 grid, 1 highway, 2 roundabout, 3 circle; changing it means new roads, so a new engine
+        self.layout = cfg["map"]["layout"]  # 0 grid, 1 highway, 2 roundabout, 3 circle, 4 a design; changing it means new roads, so a new engine
         self.safe_entry = self.layout != 0  # (the grid's tests and timings predate this)
         self.arrivals = random.Random(f"arrivals {self.seed}")  # not the same numbers the routes use
         self.wanted, self.barriers, self.turns = [], [], []
@@ -106,6 +110,8 @@ class LiveEngine(Engine):
 
     def _roads(self, cfg, turns=(), stops=None, bans=None):
         rd, sg, hw, ra = cfg["roads"], cfg["signals"], cfg["highway"], cfg["roundabout"]
+        if cfg["map"]["layout"] == 4:
+            return self.design
         if cfg["map"]["layout"] == 3:
             return circle(cfg["circle"]["lanes"], cfg["circle"]["around_feet"] * S.FT, 100.0)  # the limit is set in tune
         if cfg["map"]["layout"] == 2:
@@ -122,8 +128,8 @@ class LiveEngine(Engine):
     def _edges(self):
         self.entries = [r for r in self.net.roads.values() if r.start.virtual]
         self.exits = [r for r in self.net.roads.values() if r.end.virtual]
-        self.ahead = {}  # on the highway: entry road -> the exits it leads to, nearest first
-        for entry in self.entries if self.layout == 1 else ():
+        self.ahead = {}  # on the highway or a design: entry road -> the exits it leads to, nearest first
+        for entry in self.entries if self.layout in (1, 4) else ():
             dist, todo = {entry.id: 0.0}, [(0.0, entry.id)]
             while todo:
                 d, r = heapq.heappop(todo)
@@ -135,6 +141,10 @@ class LiveEngine(Engine):
 
     def _exit_for(self, entry):
         """Where a vehicle coming on at entry leaves the map."""
+        if self.layout == 4:
+            out = [x for x in self.ahead[entry.id] if x.end is not entry.start]
+            weights = [x.end.popular for x in out]
+            return self.arrivals.choices(out, weights if any(weights) else None)[0]
         if self.layout != 1:
             return self.arrivals.choice([x for x in self.exits if x.end is not entry.start])
         share = self.cfg["highway"]["exit_percent"] / 100
@@ -151,8 +161,13 @@ class LiveEngine(Engine):
                 continue
         return [start]  # ponytail: nowhere left to go, so it leaves at the end of this road
 
+    def _way_off(self, road, goal):
+        return [r.id for r in self._route_to(road, goal)] if self.layout == 4 else super()._way_off(road, goal)
+
     def _rate(self, entry):
         """Vehicles per second coming on at entry."""
+        if self.layout == 4:
+            return entry.start.vph / 3600
         if self.layout != 1:
             return self._section(self.cfg)["vehicles_per_hour_per_entry"] / 3600
         hw = self.cfg["highway"]
@@ -164,13 +179,15 @@ class LiveEngine(Engine):
 
     def _section(self, cfg, grid="traffic"):
         """The settings for the layout these roads were built as (on the grid: section grid)."""
-        return cfg[(grid, "highway", "roundabout", "circle")[self.layout]]
+        return cfg[(grid, "highway", "roundabout", "circle", grid)[self.layout]]
 
     def widen(self, turns, stops=None, bans=None):
         """Have left-turn lanes at exactly these intersections, stop signs ({intersection: STOP_KINDS code}) and
         left turns banned ({intersection: NO_LEFT code}), all numbered as on the map. True if that's a change.
 
-        Builds the new roads, then moves the running traffic onto them."""
+        Builds the new roads, then moves the running traffic onto them. (A design's are changed in the editor.)"""
+        if self.layout == 4:
+            return False
         shown = self._shown()
         ok = lambda n: 0 <= n < len(shown)
         turns = sorted({n for n in turns if ok(n)})
@@ -254,6 +271,7 @@ class LiveEngine(Engine):
             # on a highway drivers pick their own speed around the limit (see above); none go 20% over it
             lane.max_speed = (own * 1.2 if road.kind == "highway" else
                               road.limit or cfg["highway"]["ramp_speed_mph"] * S.MPH if road.kind == "ramp" else own)
+            lane.max_speed = min(lane.max_speed, road.bend)
         for ll in self.net.links:
             turns = ll.road_link.type in ("turn_left", "turn_right")
             ll.max_speed = min(ll.start.max_speed, turn) if turns else min(ll.start.max_speed, ll.end.max_speed)
@@ -382,7 +400,7 @@ class LiveEngine(Engine):
         seen = self.time >= RECENT and sum(s[2] for s in self.speeds)  # every vehicle, every second, stopped ones as 0; none until 5 minutes in
         speed = round(sum(s[1] for s in self.speeds) / seen, 2) if seen else None
         stopped = round(100 * sum(s[3] for s in self.speeds) / seen) if seen else None
-        demand = len(self.vehicles) if self.layout == 3 else self.cfg["highway"]["vehicles_per_hour"] if self.layout == 1 else \
+        demand = len(self.vehicles) if self.layout == 3 else sum(r.start.vph for r in self.entries) if self.layout == 4 else self.cfg["highway"]["vehicles_per_hour"] if self.layout == 1 else \
             self._section(self.cfg)["vehicles_per_hour_per_entry"]
         return super().frame() + [[queued, *avg, speed, demand, stopped]]
 
@@ -395,9 +413,14 @@ class Simulation:
         self.lock = threading.Lock()
 
     def start(self, req):
+        cfg, roads = with_sliders(self.base, req.get("values", {})), None
+        if cfg["map"]["layout"] == 4:
+            roads, problems, notes = designs.build(req.get("design") or designs.clean({}), cfg["signals"]["yellow_seconds"])
+            if not roads:
+                return {"problems": problems, "notes": notes}
         with self.lock:
             # new traffic every start, so Restart does not replay the same vehicles
-            self.eng = LiveEngine(with_sliders(self.base, req.get("values", {})), random.randrange(2**32))
+            self.eng = LiveEngine(cfg, random.randrange(2**32), roads)
             self.eng.dials = req.get("dials", {})
             self.eng.tune(self.eng.cfg)
             self.eng.widen(req.get("turns", []), req.get("stops"), req.get("bans"))
@@ -411,6 +434,13 @@ class Simulation:
         roads = {}  # for each lane: which road it's on, its place from the left (-1: added left-turn lane), lanes on that road
         net["barriers"], net["turns"], net["layout"] = self.eng.barriers, self.eng.turns, self.eng.layout
         net["stops"], net["bans"] = self.eng.stops, self.eng.bans
+        if self.eng.layout == 4:
+            kinds = {v: k for k, v in STOP_KINDS.items()}
+            shown = self.eng._shown()
+            net["stops"] = {n: kinds[i.stop] for n, i in enumerate(shown) if i.stop is not None}
+            # which sides traffic comes in from: 0 east, 1 north, 2 west, 3 south
+            net["legs"] = [sorted({(designs.heading(*rl.start_road.points[-2:]) + 2) % 4 for rl in i.road_links}) for i in shown]
+            net["bridges"] = self.eng.design["bridges"]
         net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.place, sum(not x.pocket for x in l.road.lanes)]
                             for l in self.eng.net.lanes]
         frames = [self.eng.frame()]
@@ -438,11 +468,23 @@ class Simulation:
             return {**out, "frames": frames}
 
 
+def check(req):
+    """What's wrong with the design on the page, if anything."""
+    _, problems, notes = designs.build(req["design"])
+    return {"problems": problems, "notes": notes}
+
+
+def save(req):
+    ok = designs.save(req["design"])
+    return {"ok": ok, "name": (designs.filename(req["design"]["name"]) or "")[:-5], "designs": designs.saved()}
+
+
 def make_server(cfg, port):
     sim = Simulation(cfg)
     sliders = [{"id": f"{sec}.{key}", "label": label, "min": lo, "max": hi, "step": step, "unit": unit,
                 "group": group, "value": cfg[sec][key]} for sec, key, label, lo, hi, step, unit, group in SLIDERS]
-    page = PAGE.replace("__CANVAS__", CANVAS).replace("__SLIDERS__", json.dumps(sliders)).replace("__SHORTEST__", str(SHORTEST_LIGHT)).encode()
+    page = PAGE.replace("__CANVAS__", CANVAS).replace("__SLIDERS__", json.dumps(sliders)).replace("__SHORTEST__", str(SHORTEST_LIGHT))
+    page = page.replace("__EDSTYLE__", editor.STYLE).replace("__EDPANEL__", editor.PANEL).replace("__EDITOR__", editor.SCRIPT).encode()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -471,15 +513,17 @@ def make_server(cfg, port):
         def do_POST(self):
             if not self.local():
                 return
-            action = {"/start": sim.start, "/step": sim.step}.get(self.path)
+            action = {"/start": sim.start, "/step": sim.step, "/check": check, "/save": save,
+                      "/designs": lambda req: {"designs": designs.saved()}}.get(self.path)
             try:
                 size = int(self.headers.get("Content-Length") or 0)
-                if not action or size > 10_000 or self.headers.get("Content-Type") != "application/json":
+                if not action or size > (10_000 if self.path == "/step" else 200_000) or self.headers.get("Content-Type") != "application/json":
                     return self.reply(b"{}", 400)
                 req = json.loads(self.rfile.read(size))
+                design = designs.clean(req["design"]) if req.get("design") is not None or self.path in ("/check", "/save") else None
                 values = req.get("values", {})
                 values = {k: float(v) for k, v in values.items()}
-                req = {"sid": req.get("sid"), "turns": [int(n) for n in req.get("turns", [])], "n": int(req.get("n", 1)), "values": values,
+                req = {"design": design, "sid": req.get("sid"), "turns": [int(n) for n in req.get("turns", [])], "n": int(req.get("n", 1)), "values": values,
                        "stops": {int(n): int(k) for n, k in req.get("stops", {}).items()},
                        "bans": {int(n): int(k) for n, k in req.get("bans", {}).items()},
                        "dials": {int(n): [float(x) for x in d] for n, d in req.get("dials", {}).items()},
@@ -487,7 +531,7 @@ def make_server(cfg, port):
                 if not (all(start is None or math.isfinite(start) for _, start in req["barriers"])
                         and all(len(d) == 4 and all(abs(x) <= 100 for x in d) for d in req["dials"].values())):
                     return self.reply(b"{}", 400)
-            except (ValueError, TypeError, AttributeError, OverflowError):
+            except (ValueError, TypeError, AttributeError, OverflowError, LookupError):
                 return self.reply(b"{}", 400)
             self.reply(json.dumps(action(req), separators=(",", ":")).encode())
 
@@ -545,13 +589,16 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
 #chart{position:static;width:258px;height:120px;margin-top:8px;cursor:default}
 #tip{position:absolute;pointer-events:none;background:#262b34;border:1px solid #3a404b;border-radius:6px;padding:3px 8px;white-space:nowrap}
 #msg{background:#4a2226;border:1px solid #e5484d;border-radius:6px;padding:8px 10px;margin:8px 0}
-</style></head><body>
+__EDSTYLE__</style></head><body>
 <canvas id="c"></canvas>
 <div id="tip" hidden></div>
 <div id="ui">
   <h1>Live traffic</h1>
-  <div class="row"><label>Roads <select id="layout"><option value="0">City grid</option><option value="1">Highway with ramps</option><option value="2">Roundabout</option><option value="3">Circle (traffic waves)</option></select></label></div>
+  <div class="row"><label>Roads <select id="layout"><option value="0">City grid</option><option value="1">Highway with ramps</option><option value="2">Roundabout</option><option value="3">Circle (traffic waves)</option><option value="4">Your own design</option></select></label></div>
   <div id="msg" role="alert" hidden></div>
+  __EDPANEL__
+  <div id="runui">
+  <div class="row"><button id="edit" hidden>Edit the design</button></div>
   <div class="row"><button id="play">Pause</button>
     <label>Speed <select id="spd"><option>1</option><option>2</option><option>5</option><option selected>10</option><option>30</option></select>x</label>
     <button id="again">Restart</button></div>
@@ -574,6 +621,7 @@ fieldset{border:0;padding:0;margin:8px 0}legend{padding:0;color:#8b919c;font-siz
   <div class="muted">Drag to pan, scroll to zoom in.<br>Veh/min: all vehicles through that intersection, averaged over the last 5 minutes.<br>Stopped: vehicles standing still there or on the blocks leading to it, averaged over the last minute. <br>Small numbers at the lights: how many vehicles are in line on each lane (each counts until it's past the light), then how many green lights it takes to clear that line. Blue: clears in one green. Red: needs more than one.<br>Dials by each intersection: seconds added to or taken off its lights. ● is the green light, ↰ the left arrow, ↔ east-west, ↕ north-south. Scroll on a dial or drag it up or down.</div>
   <div id="sliders"></div>
   <div class="row"><button id="reset">Reset sliders</button></div>
+  </div>
 </div>
 <script>
 __CANVAS__
@@ -590,7 +638,8 @@ const lost=()=>say('Lost contact with the simulator. Start it again, then refres
 let startNo=0;
 async function start(){
   const me=++startNo;sid=null;hist=[];
-  try{const r=await post('/start',{values,barriers,turns,stops,bans,dials});if(me!==startNo)return;
+  try{const r=await post('/start',{values,barriers,turns,stops,bans,dials,design:layout()===4?ed.d:undefined});if(me!==startNo)return;
+    if(r.problems)return openEditor();  // (the editor says what's wrong)
     setNet(r.net);took(r.net);q=r.frames;f=0;sid=r.sid;say('')}catch(e){lost()}}
 const ahead=()=>Math.ceil(spd.value*0.1/D.interval);  // keep little in hand so slider moves show quickly
 async function more(){
@@ -603,17 +652,18 @@ async function recount(){  // while paused, show what changing the lights does t
   try{const r=await post('/step',{sid:mine,n:0,values,barriers,turns,stops,bans,dials});
     if(mine===sid&&!playing&&r.lines)for(const A of q.slice(0,2))[A[6],A[7]]=r.lines}catch(e){lost()}}
 // --- which roads: the layout menu, and the sliders that go with each layout
-const LAYOUT=SL.find(s=>s.id==='map.layout'),layout=()=>+$('layout').value;  // 0 grid, 1 highway, 2 roundabout
+const LAYOUT=SL.find(s=>s.id==='map.layout'),layout=()=>+$('layout').value;  // 0 grid, 1 highway, 2 roundabout, 3 circle, 4 a design
+const ofDesign=s=>!/^(roads|highway|roundabout|circle)\.|per_entry/.test(s.id);
 const only=s=>s.id.startsWith('highway.')?1:s.id.startsWith('roundabout.')?2:s.id.startsWith('circle.')?3:s.id==='traffic.truck_percent'||s.id.startsWith('trucks.')?-2:/^(roads|signals|map)\.|per_entry|right_lane/.test(s.id)?0:-1;  // -1: all
-const demand=()=>SL.find(s=>s.id===['traffic.vehicles_per_hour_per_entry','highway.vehicles_per_hour','roundabout.vehicles_per_hour_per_entry','circle.cars'][layout()]);
+const demand=()=>layout()===4?{label:'Vehicles per hour, all ways in',max:Math.max(100,1.25*ed.d.pieces.reduce((n,p)=>n+(p.vph||0),0))}:SL.find(s=>s.id===['traffic.vehicles_per_hour_per_entry','highway.vehicles_per_hour','roundabout.vehicles_per_hour_per_entry','circle.cars'][layout()]);
 function showLayout(){
   const hw=layout();
-  for(const s of SL)if(s.el)s.el.hidden=only(s)>=0&&only(s)!==hw||only(s)===-2&&hw===3;  // -2: not on the circle (cars only)
+  for(const s of SL)if(s.el)s.el.hidden=hw===4?!ofDesign(s):only(s)>=0&&only(s)!==hw||only(s)===-2&&hw===3;  // -2: not on the circle (cars only)
   for(const h of $('sliders').querySelectorAll('h2'))h.hidden=SL.every(s=>s.h!==h||s.el.hidden);
   $('crossings').hidden=!!hw;if(hw&&crossMode())$('short').checked=true;
   $('demandname').textContent=demand().label}
 $('layout').value=LAYOUT.value;
-$('layout').onchange=()=>{values={...values,'map.layout':+$('layout').value};barriers=[];turns=[];stops={};bans={};dials={};showLayout();start()};
+$('layout').onchange=()=>{values={...values,'map.layout':+$('layout').value};barriers=[];turns=[];stops={};bans={};dials={};showLayout();if(layout()===4)openEditor();else{closeEditor();start()}};
 let group='',head=null;
 for(const s of SL){
   if(s===LAYOUT)continue;
@@ -689,7 +739,7 @@ function turnDial({n,k},v){
   dials={...dials,[n]:d};if(d.every(x=>!x))delete dials[n];recount()}
 function dialSpots(){  // [{n: intersection, k: which dial, x, y: where on the screen}], or none if there's no room to draw them
   const I=D.intersections,far=scale<3.5,out=[];
-  if(D.layout||!D.lane_road||I.length>1&&Math.hypot(I[0][0]-I[1][0],I[0][1]-I[1][1])*scale<150)return out;
+  if(ed.on||!streets()||!D.lane_road||I.some((a,i)=>I.some((b,j)=>j<i&&Math.hypot(a[0]-b[0],a[1]-b[1])*scale<150)))return out;
   I.forEach((p,n)=>{for(let k=0;k<4;k++)if(D.roles[n].includes(k))  // no such light (no arrow, or a stop sign): no dial
     out.push({n,k,x:X(p[0]+p[2])+30+26*(k%2),y:Y(p[1]-p[2])+(far?54:30)+26*(k>>1)})});
   return out}
@@ -708,10 +758,10 @@ function drawDials(){
     if(d.k<2){ctx.fillStyle='#3dd68c';ctx.font='11px system-ui,sans-serif';ctx.fillText(d.k?'↰':'●',d.x,d.y-19)}}
   ctx.textBaseline='alphabetic'}
 function drawSigns(){  // stop signs at the right-hand corner of each approach that stops; banned left turns in red
-  if(D.layout)return;const I=D.intersections,r=Math.max(4,1.3*scale);
+  if(!streets())return;const I=D.intersections,r=Math.max(4,1.3*scale);
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const [n,k] of Object.entries(D.stops||{})){const p=I[n],w=p[2];
-    for(const [dx,dy,axis] of [[1,-1,1],[-1,1,1],[-1,-1,0],[1,1,0]])if(k==1||k==2&&axis==1||k==3&&axis==0){
+    for(const [dx,dy,axis,leg] of [[1,-1,1,3],[-1,1,1,1],[-1,-1,0,2],[1,1,0,0]])if((!D.legs||D.legs[n].includes(leg))&&(k==1||k==2&&axis==1||k==3&&axis==0)){
       const x=X(p[0]+dx*w),y=Y(p[1]+dy*w);ctx.beginPath();
       for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}
       ctx.closePath();ctx.fillStyle='#e5484d';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke()}}
@@ -753,6 +803,7 @@ $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'P
 const trip=s=>s===null?'-':fmt(s);
 function loop(now){
   const dt=Math.min((now-last)/1000,0.25);last=now;
+  if(ed.on){drawEditor();requestAnimationFrame(loop);return}
   if(q.length>1){
     if(playing){f+=dt*spd.value/D.interval;
       while(f>=1&&q.length>2){q.shift();f-=1}
@@ -794,7 +845,8 @@ function chart(){
     g.strokeStyle=color;g.lineWidth=1.5;g.beginPath();
     let on=false;for(const p of hist)if(p[k]!==null){on?g.lineTo(px(p[0]),py(p[k],m)):g.moveTo(px(p[0]),py(p[k],m));on=true}
     g.stroke()}}  // the speed line starts once there are 5 minutes to average
-addEventListener('resize',()=>{if(D)setNet(D)});  // refit the map
-start();requestAnimationFrame(loop);
+addEventListener('resize',()=>{if(ed.on)fit();else if(D)setNet(D)});  // refit the map
+__EDITOR__
+if(layout()===4)openEditor();else start();requestAnimationFrame(loop);
 </script></body></html>
 """

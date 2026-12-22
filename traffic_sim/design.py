@@ -1,0 +1,516 @@
+"""Road designs made of pieces joined by roads: checking them, turning them into a road network, saving and loading.
+
+A design is {"name", "pieces", "roads"}, in feet, x to the east and y to the north. Directions are 0 east, 1 north, 2 west,
+3 south. Each piece has ports, where roads join it:
+- edge: where traffic comes onto and leaves the map (vph: vehicles an hour coming in; popular: its share of the traffic going out).
+  Port "0".
+- cross: an intersection. control: "lights", "all" (all-way stop), "ns" or "ew" (that street stops). Ports "0".."3", by direction.
+- bridge: two roads cross without meeting. over: 0 if the east-west one is on top, 1 if the north-south one. Ports "0".."3".
+- off, on, pair: ramps on a highway, both ways of which run through the piece. Facing dir, with the "outer" port behind and the
+  "inner" port (RAMP_LONG ahead) in front: "off" has an off-ramp on the right, for traffic going that way (port "off");
+  "on" has an on-ramp on the left, for traffic coming the other way (port "on"), with a merge lane merge feet long; "pair" has both.
+Each road is {"id", "a": [piece, port], "b": [piece, port], "kind", "lanes" (each way), "mph"}. Roads are two-way, except ramps.
+"""
+import json
+import math
+import os
+import re
+
+from .geometry import offset
+from .roadnet import into_lanes, turn_lanes
+
+FT, MPH = 0.3048, 0.44704
+LANE = 4.0  # m
+STUB = 100.0  # ft; the ports of an intersection or bridge are this far from its middle
+RAMP_LONG, RAMP_OUT = 800.0, 100.0  # ft; a ramp's own first or last stretch: along the highway, and out from the middle of it
+TAPER = 300.0  # ft; a merge lane narrows to nothing over this far
+SIDEWAYS = 3.0  # m/s^2; the sideways pull drivers accept in a bend
+SHORTEST = 30.0  # m; of any road, between intersections
+FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "designs")
+PORTS = {"edge": ["0"], "cross": list("0123"), "bridge": list("0123"), "off": ["outer", "inner", "off"],
+         "on": ["outer", "inner", "on"], "pair": ["outer", "inner", "off", "on"]}
+WAY = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+
+
+# ------------------------------------------------------------ checking what the page sends
+def clean(d):
+    """A copy of design d with only what belongs in one, each number held to its range. ValueError if it makes no sense."""
+    def num(v, lo, hi):
+        v = float(v)
+        if not math.isfinite(v):
+            raise ValueError("not a number")
+        return min(hi, max(lo, v))
+
+    def ident(v):
+        if not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9]{1,20}", v):
+            raise ValueError("bad id")
+        return v
+
+    if not isinstance(d, dict) or len(d.get("pieces", [])) > 200 or len(d.get("roads", [])) > 400:
+        raise ValueError("not a design")
+    pieces, roads, kinds = [], [], {}
+    for p in d.get("pieces", []):
+        kind = p["type"]
+        if kind not in PORTS or p["id"] in kinds:
+            raise ValueError("bad piece")
+        q = {"id": ident(p["id"]), "type": kind, "x": num(p["x"], -1e5, 1e5), "y": num(p["y"], -1e5, 1e5)}
+        if kind == "edge":
+            q.update(vph=num(p.get("vph", 300), 0, 9000), popular=num(p.get("popular", 10), 0, 100))
+        elif kind == "cross":
+            q["control"] = p.get("control") if p.get("control") in ("lights", "all", "ns", "ew") else "lights"
+        elif kind == "bridge":
+            q["over"] = int(num(p.get("over", 0), 0, 1))
+        else:
+            q["dir"] = int(num(p.get("dir", 0), 0, 3))
+            if kind != "off":
+                q["merge"] = num(p.get("merge", 1000), 200, 2000)
+        kinds[q["id"]] = kind
+        pieces.append(q)
+    ids = set()
+    for r in d.get("roads", []):
+        ends = [[ident(e[0]), str(e[1])] for e in (r["a"], r["b"])]
+        if r["id"] in ids or any(p not in kinds or port not in PORTS[kinds[p]] for p, port in ends):
+            raise ValueError("bad road")
+        ids.add(ident(r["id"]))
+        roads.append({"id": r["id"], "a": ends[0], "b": ends[1], "kind": road_kind(ends, r.get("kind")),
+                      "lanes": int(num(r.get("lanes", 2), 1, 4)), "mph": num(r.get("mph", 40), 10, 80)})
+    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads}
+
+
+def road_kind(ends, wanted):
+    ports = {port for _, port in ends}
+    return "ramp" if ports & {"off", "on"} else "highway" if ports & {"inner", "outer"} else "highway" if wanted == "highway" else "street"
+
+
+# ------------------------------------------------------------ shapes, in feet
+def outer(p):
+    """How far behind a ramp piece's middle its outer port is."""
+    return 0.0 if p["type"] == "off" else p["merge"] + TAPER
+
+
+def spot(p, along, right=0.0):
+    """The point this far ahead of, and to the right of, the middle of a piece that faces p["dir"]."""
+    fx, fy = WAY[p["dir"]]
+    return p["x"] + fx * along + fy * right, p["y"] + fy * along - fx * right
+
+
+def port(p, key):
+    """(where the port is, which way it faces), the latter None for a map edge: whichever way suits its road."""
+    if p["type"] == "edge":
+        return (p["x"], p["y"]), None
+    if p["type"] in ("cross", "bridge"):
+        w = WAY[int(key)]
+        return (p["x"] + w[0] * STUB, p["y"] + w[1] * STUB), w
+    f = WAY[p["dir"]]
+    if key == "outer":
+        return spot(p, -outer(p)), (-f[0], -f[1])
+    return spot(p, RAMP_LONG, {"inner": 0.0, "off": RAMP_OUT, "on": -RAMP_OUT}[key]), f
+
+
+def curve(a, ha, b, hb, n=24):
+    """Points from a to b, leaving a in direction ha and reaching b from the side it faces, hb. Straight if they line up."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    far = math.hypot(dx, dy)
+    if not far:
+        return [a, b]
+    lined = lambda h, s: h is None or abs(h[0] * dy - h[1] * dx) < 1e-6 * far and s * (h[0] * dx + h[1] * dy) > 0
+    if lined(ha, 1) and lined(hb, -1):
+        return [a, b]
+    k = 0.4 * far
+
+    def handle(p, h, other):  # an end that faces no particular way aims at the other end's handle
+        if h is None:
+            d = math.hypot(other[0] - p[0], other[1] - p[1]) or 1.0
+            h = (other[0] - p[0]) / d, (other[1] - p[1]) / d
+        return p[0] + h[0] * k, p[1] + h[1] * k
+    c = handle(a, ha, b) if ha else None
+    d = handle(b, hb, c or a)
+    c = c or handle(a, None, d)
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        u = 1 - t
+        out.append(tuple(u ** 3 * p + 3 * u * u * t * q + 3 * u * t * t * r + t ** 3 * s for p, q, r, s in zip(a, c, d, b)))
+    return out
+
+
+def tightest(pts):
+    """Radius of the tightest bend in a line of points; infinite if it's straight."""
+    best = math.inf
+    for (ax, ay), (bx, by), (cx, cy) in zip(pts, pts[1:], pts[2:]):
+        area = abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+        if area > 1e-9:
+            best = min(best, math.dist((ax, ay), (bx, by)) * math.dist((bx, by), (cx, cy)) * math.dist((ax, ay), (cx, cy)) / (2 * area))
+    return best
+
+
+def crosses(one, two):
+    """Do two lines of points cross?"""
+    side = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if max(x for x, _ in one) < min(x for x, _ in two) or max(x for x, _ in two) < min(x for x, _ in one) \
+            or max(y for _, y in one) < min(y for _, y in two) or max(y for _, y in two) < min(y for _, y in one):
+        return False
+    return any(side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+               for a, b in zip(one, one[1:]) for c, d in zip(two, two[1:]))
+
+
+# ------------------------------------------------------------ building the road network
+def movements(n, ways):
+    """{movement: which of n lanes (0 = left) may make it}, for an approach where these movements (movement -> lanes on the
+    road it leads to) exist. As on the grid; where there's no way straight on, all the lanes turn."""
+    if "go_straight" in ways:
+        rules = turn_lanes(n)
+        return {"go_straight": [k for k in range(n) if n == 1 or k or "turn_left" not in ways],
+                **{t: rules[t] for t in ways if t != "go_straight"}}
+    if len(ways) == 2:
+        if n == 1:
+            return {t: [0] for t in ways}
+        right = min(n - 1, ways["turn_right"])
+        left = min(n - right, ways["turn_left"])
+        return {"turn_left": list(range(left)), "turn_right": list(range(n - right, n))}
+    return {t: list(range(min(n, m))) if t == "turn_left" else list(range(n - min(n, m), n)) for t, m in ways.items()}
+
+
+def pairs(kind, lanes, n, m, straight_on):
+    """[(from lane, to lane)] for a movement from these lanes, of n, into a road with m."""
+    if kind == "go_straight":
+        shift = max(0, max(lanes) - (m - 1))  # fewer lanes ahead: the right-hand ones go on
+        return [(s, s - shift) for s in lanes if s >= shift]
+    if len(lanes) == 1 and straight_on:
+        return [(lanes[0], e) for e in into_lanes(m)[kind]]
+    if kind == "turn_left":
+        return [(s, k) for k, s in enumerate(lanes)]
+    return [(s, m - 1 - k) for k, s in enumerate(reversed(lanes))]
+
+
+def build(d, yellow=3.0):
+    """Turn a cleaned design into (road network, problems, notes).
+
+    problems: [{"on": id of the piece or road, "text": what's wrong, "todo": is it just not finished?}]; the network is None
+    if there are any.
+    notes: {road id: speed in mph its bend allows}, for roads that bend too much for their speed limit."""
+    pieces = {p["id"]: p for p in d["pieces"]}
+    problems, notes = [], {}
+    bad = lambda on, text, todo=False: problems.append({"on": on, "text": text, **({"todo": True} if todo else {})})
+    if not pieces:
+        return None, [{"on": None, "text": "There's nothing here yet. Pick a piece, then click the map to place it."}], notes
+
+    at = {}  # (piece, port) -> its road
+    for r in d["roads"]:
+        for end in (r["a"], r["b"]):
+            if tuple(end) in at:
+                bad(r["id"], "Two roads join at the same spot. Remove one of them.")
+            at[tuple(end)] = r
+        if r["a"][0] == r["b"][0]:
+            bad(r["id"], "This road leads back to the piece it started from.")
+        ports = [r["a"][1], r["b"][1]]
+        if ports in (["off", "off"], ["on", "on"]):
+            bad(r["id"], "Two off-ramps can't feed each other." if ports[0] == "off" else "Two on-ramps can't feed each other.")
+        if "on" in ports and r["lanes"] > 1:
+            bad(r["id"], "An on-ramp can have only one lane.")
+    names = {"off": "off-ramp", "on": "on-ramp", "inner": "highway", "outer": "highway"}
+    for p in d["pieces"]:
+        used = [k for k in PORTS[p["type"]] if (p["id"], k) in at]
+        if p["type"] == "edge" and not used:
+            bad(p["id"], "This map edge isn't joined to a road.", True)
+        elif p["type"] == "cross" and len(used) < 2:
+            bad(p["id"], "This intersection needs at least two roads.", True)
+        elif p["type"] == "bridge":
+            for a, b in ("02", "13"):
+                if (a in used) != (b in used):
+                    bad(p["id"], "A road runs onto this bridge but not off it. Join the opposite side too.", True)
+            if not used:
+                bad(p["id"], "This bridge isn't joined to any roads.", True)
+        elif p["type"] in ("off", "on", "pair"):
+            for k in PORTS[p["type"]]:
+                if k not in used:
+                    bad(p["id"], f"The {names[k]} here isn't joined to a road{'' if k in ('off', 'on') else ' at one end'}.", True)
+            ends = [at[p["id"], k]["lanes"] for k in ("inner", "outer") if k in used]
+            if len(set(ends)) > 1:
+                bad(p["id"], f"The highway has {ends[0]} lanes on one side of these ramps and {ends[1]} on the other. They must match.")
+        if p["type"] == "bridge":
+            for a, b in ("02", "13"):
+                if a in used and b in used and at[p["id"], a]["lanes"] != at[p["id"], b]["lanes"]:
+                    bad(p["id"], "The road over or under this bridge has a different number of lanes on each side. They must match.")
+    if problems:
+        return None, problems, notes
+
+    nodes, segs = {}, []  # segs: one-way stretches of road
+    lines = []  # (what it belongs to, the pieces it touches, its points, m to its left edge, m to its right edge), to see what crosses
+
+    def node(id, xy, width=2.0, through=False, **more):  # through: only joins one stretch of road to the next
+        nodes[id] = {"id": id, "point": {"x": xy[0] * FT, "y": xy[1] * FT}, "width": width, "roads": [], "roadLinks": [],
+                     "trafficLight": {"lightphases": []}, "virtual": False, "hidden": True, "through": through, **more}
+        return id
+
+    def seg(id, a, b, pts, lanes, kind, mph, on, taper=0.0):
+        pts = [tuple(c * FT for c in q) for i, q in enumerate(pts) if not i or math.dist(q, pts[i - 1]) > 1e-6]
+        tight = tightest(pts) - LANE * lanes
+        bend = math.sqrt(SIDEWAYS * max(tight, 0.1))
+        if on and bend < 10 * MPH:
+            bad(on, "This road bends too tightly to drive. Move the pieces farther apart, or line them up.")
+        elif on and bend < mph * MPH - 0.1:
+            notes[on] = min(notes.get(on, 999), round(bend / MPH))
+        segs.append({"id": "d_" + id, "a": a, "b": b, "pts": pts, "lanes": lanes, "kind": kind, "limit": mph * MPH, "bend": bend,
+                     "on": on, "taper": taper * FT})
+        return segs[-1]
+
+    # what's inside each piece; come[piece, port] and go[piece, port]: (node traffic arrives at or leaves from, points between port and node)
+    come, go = {}, {}
+    for p in d["pieces"]:
+        i, xy = p["id"], (p["x"], p["y"])
+        if p["type"] == "edge":
+            nodes[node(i, xy, 0.0, vph=p["vph"], popular=p["popular"])]["virtual"] = True
+            come[i, "0"] = go[i, "0"] = (i, [xy])
+        elif p["type"] == "cross":
+            most = max(at[i, k]["lanes"] for k in PORTS["cross"] if (i, k) in at)
+            stop = {"all": "all", "ns": 1, "ew": 0}.get(p["control"])
+            node(i, xy, max(12.0, LANE * most + 8.0), **({} if stop is None else {"stop": stop}))
+            del nodes[i]["hidden"]
+            for k in PORTS["cross"]:
+                come[i, k] = (i, [port(p, k)[0], xy])
+                go[i, k] = (i, [xy, port(p, k)[0]])
+        elif p["type"] == "bridge":
+            for k in range(4):  # one for each direction of travel
+                if (i, str(k)) in at:
+                    n = node(f"{i}_{k}", xy, through=True)
+                    come[i, str((k + 2) % 4)] = (n, [port(p, str((k + 2) % 4))[0], xy])
+                    go[i, str(k)] = (n, [xy, port(p, str(k))[0]])
+        else:
+            back, front = at[i, "outer"], at[i, "inner"]
+            n, begin = front["lanes"], -outer(p)
+            mids = [(k, spot(p, s)) for k, s in (("outer", begin), ("inner", RAMP_LONG))]
+            f = WAY[p["dir"]]
+            back_way = -f[0], -f[1]
+            lines.append((i, {i}, [q for _, q in mids], LANE * n, LANE * n))
+            # going the way the piece faces: past the off-ramp
+            fin, fout = node(f"{i}_fi", mids[0][1], through=True), node(f"{i}_fo", mids[1][1], through=True)
+            if p["type"] == "on":
+                seg(f"{i}_f", fin, fout, [mids[0][1], mids[1][1]], n, "highway", back["mph"], None)
+            else:
+                split = node(f"{i}_split", spot(p, 0), 5.0)
+                if begin:
+                    seg(f"{i}_f0", fin, split, [mids[0][1], spot(p, 0)], n, "highway", back["mph"], None)
+                else:
+                    del nodes[fin]
+                    fin = split
+                seg(f"{i}_f", split, fout, [spot(p, 0), mids[1][1]], n, "highway", front["mph"], None)
+                end = node(f"{i}_offend", port(p, "off")[0], 3.0)
+                edge = LANE * n / FT
+                pts = curve(spot(p, 0, edge), f, port(p, "off")[0], back_way)
+                seg(f"{i}_off", split, end, pts, 1, "highway", back["mph"], None)
+                lines.append((i, {i}, pts, 0.0, LANE))
+                go[i, "off"] = (end, [port(p, "off")[0]])
+            come[i, "outer"], go[i, "inner"] = (fin, [mids[0][1]]), (fout, [mids[1][1]])
+            # and coming back: past the on-ramp
+            rin = node(f"{i}_ri", mids[1][1], through=True)
+            if p["type"] == "off":
+                rout = node(f"{i}_ro", mids[0][1], through=True)
+                seg(f"{i}_r", rin, rout, [mids[1][1], mids[0][1]], n, "highway", front["mph"], None)
+            else:
+                merge, rout = node(f"{i}_merge", spot(p, 0), 5.0), node(f"{i}_ends", mids[0][1], 5.0)
+                seg(f"{i}_r", rin, merge, [mids[1][1], spot(p, 0)], n, "highway", front["mph"], None)
+                seg(f"{i}_join", merge, rout, [spot(p, 0), mids[0][1]], n + 1, "highway", back["mph"], None, TAPER)
+                start = node(f"{i}_onstart", port(p, "on")[0], 3.0)
+                pts = curve(port(p, "on")[0], back_way, spot(p, 0, -LANE * n / FT), f)
+                seg(f"{i}_on", start, merge, pts, 1, "highway", back["mph"], None)
+                lines.append((i, {i}, pts, 0.0, LANE))
+                come[i, "on"] = (start, [port(p, "on")[0]])
+            come[i, "inner"], go[i, "outer"] = (rin, [mids[1][1]]), (rout, [mids[0][1]])
+
+    for r in d["roads"]:
+        a, b = tuple(r["a"]), tuple(r["b"])
+        if r["kind"] == "ramp" and (a[1] == "on" or b[1] == "off"):  # one-way, from an off-ramp or to an on-ramp
+            a, b = b, a
+        for s, t, way in [(a, b, ">")] + ([] if r["kind"] == "ramp" else [(b, a, "<")]):
+            (ps, hs), (pt, ht) = port(pieces[s[0]], s[1]), port(pieces[t[0]], t[1])
+            (n0, before), (n1, after) = go[s], come[t]
+            pts = curve(ps, hs, pt, ht)
+            seg(r["id"] + ("f" if way == ">" else "b"), n0, n1, before + pts + after, r["lanes"], r["kind"], r["mph"], r["id"])
+            if way == ">":
+                w = LANE * r["lanes"]
+                lines.append((r["id"], {s[0], t[0]}, before + pts + after, 0.0 if r["kind"] == "ramp" else w, w))
+
+    # roads on top of each other
+    flagged = set()
+    for k, (on1, near1, pts1, l1, r1) in enumerate(lines):
+        for on2, near2, pts2, l2, r2 in lines[k + 1:]:
+            if on1 == on2 or (on1, on2) in flagged:
+                continue
+            if near1 & near2:  # they meet at a piece: do they cross anywhere else?
+                hit = crosses(shorter(pts1), shorter(pts2))
+            else:
+                hit = any(crosses(offset(pts1, x / FT), offset(pts2, y / FT)) for x in (-l1, r1) for y in (-l2, r2))
+            if hit:
+                flagged.add((on1, on2))
+                bad(on2, "These roads cross or overlap. Put an intersection or a bridge where they meet, or move them apart.")
+                problems[-1]["also"] = on1
+    if problems:
+        return None, problems, notes
+
+    # join up stretches that simply run on
+    for id in [n for n, x in nodes.items() if x["through"]]:
+        ins, outs = [s for s in segs if s["b"] == id], [s for s in segs if s["a"] == id]
+        if len(ins) != 1 or len(outs) != 1:
+            return None, [{"on": id.split("_")[0], "text": "This piece isn't joined up properly."}], notes
+        s, t = ins[0], outs[0]
+        free = lambda x: x["bend"] >= x["limit"] * 1.2
+        if s is not t and (s["lanes"], s["kind"], s["taper"], round(s["limit"], 3)) == (t["lanes"], t["kind"], 0.0, round(t["limit"], 3)) \
+                and free(s) and free(t):
+            s.update(pts=s["pts"] + t["pts"][1:], b=t["b"], on=s["on"] or t["on"])
+            segs.remove(t)
+            del nodes[id]
+
+    into, out_of = {}, {}
+    for s in segs:
+        out_of.setdefault(s["a"], []).append(s)
+        into.setdefault(s["b"], []).append(s)
+        long = sum(map(math.dist, s["pts"], s["pts"][1:])) - nodes[s["a"]]["width"] - nodes[s["b"]]["width"]
+        if long < SHORTEST:
+            bad(s["on"] or s["a"].split("_")[0], "This road is too short. Move the pieces farther apart.")
+    for id, n in nodes.items():
+        ins, outs = into.get(id, []), out_of.get(id, [])
+        if n["virtual"]:
+            continue
+        if n["through"]:  # still two stretches: there's a new speed limit, say, or a bend to slow down for
+            link(n, "go_straight", ins[0], outs[0], [(k, k) for k in range(min(ins[0]["lanes"], outs[0]["lanes"]))])
+            continue
+        if id.endswith(("_split", "_merge", "_ends", "_offend", "_onstart")):
+            main = [s for s in ins if not s["id"].endswith("_on")]
+            ramp_on = [s for s in ins if s["id"].endswith("_on") and s not in main]
+            for s in main if not id.endswith("_onstart") else ins:
+                for t in outs:
+                    if t["id"].endswith("_off") and id.endswith("_split"):
+                        link(n, "exit", s, t, [(s["lanes"] - 1, 0)])
+                    elif id.endswith("_offend"):  # the ramp may widen here
+                        link(n, "go_straight", s, t, [(0, k) for k in range(t["lanes"])])
+                    else:
+                        link(n, "go_straight", s, t, [(k, k) for k in range(min(s["lanes"], t["lanes"]))])
+            if id.endswith("_merge"):
+                for s in ramp_on:
+                    link(n, "enter", s, outs[0], [(0, outs[0]["lanes"] - 1)])
+            continue
+        crossing(n, id, ins, outs, bad, yellow)
+    if problems:
+        return None, problems, notes
+
+    roads = []
+    for s in segs:
+        for e in (s["a"], s["b"]):
+            nodes[e]["roads"].append(s["id"])
+        lanes = [{"width": LANE, "maxSpeed": min(s["limit"], s["bend"])} for _ in range(s["lanes"])]
+        if s["taper"]:
+            lanes[-1]["taper"] = s["taper"]
+        roads.append({"id": s["id"], "kind": s["kind"], "speedLimit": s["limit"], "bendSpeed": s["bend"], "lanes": lanes,
+                      "points": [{"x": x, "y": y} for x, y in s["pts"]], "startIntersection": s["a"], "endIntersection": s["b"]})
+
+    # can everyone get somewhere?
+    after = {}
+    for n in nodes.values():
+        for l in n["roadLinks"]:
+            after.setdefault(l["startRoad"], []).append(l["endRoad"])
+    ends = {r["id"]: r["endIntersection"] for r in roads if nodes[r["endIntersection"]]["virtual"]}
+    starts = [r for r in roads if nodes[r["startIntersection"]]["virtual"]]
+    if not starts:
+        bad(None, "No traffic can come in. Join a map edge to a road that leads into the design.")
+    for r in starts:
+        seen, todo = {r["id"]}, [r["id"]]
+        while todo:
+            for nxt in after.get(todo.pop(), []):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+        if not any(e in seen and n != r["startIntersection"] for e, n in ends.items()):
+            bad(r["startIntersection"], "Traffic coming in here has no way off the map. Join its road up to another map edge.")
+    if problems:
+        return None, problems, notes
+    bridges = []
+    for p in d["pieces"]:
+        if p["type"] == "bridge" and all((p["id"], k) in at for k in "0123"):
+            half = [LANE * at[p["id"], k]["lanes"] for k in "01"]  # of the east-west road, of the north-south one
+            bridges.append([p["x"] * FT, p["y"] * FT, p["over"], half[1 - p["over"]] + 4, half[p["over"]] + 1])
+    return {"intersections": [{k: v for k, v in n.items() if k != "through"} for n in nodes.values()], "roads": roads,
+            "bridges": bridges}, [], notes
+
+
+def shorter(pts):
+    """A line of points less a few feet at each end."""
+    pts = list(pts)
+    for i, j in ((0, 1), (-1, -2)):
+        (x, y), (u, w) = pts[i], pts[j]
+        t = min(0.4, 4.0 / (math.dist(pts[i], pts[j]) or 1.0))
+        pts[i] = x + (u - x) * t, y + (w - y) * t
+    return pts
+
+
+def link(n, kind, s, t, lanes):
+    n["roadLinks"].append({"type": kind, "startRoad": s["id"], "endRoad": t["id"], "laneLinks": [
+        {"startLaneIndex": a, "endLaneIndex": b, "points": []} for a, b in lanes]})
+
+
+def heading(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    return (0 if dx > 0 else 2) if abs(dx) > abs(dy) else (1 if dy > 0 else 3)
+
+
+def crossing(n, id, ins, outs, bad, yellow):
+    """Fill in an intersection's movements and lights."""
+    turn = {0: "go_straight", 1: "turn_left", 3: "turn_right"}
+    goes = {heading(*t["pts"][:2]): t for t in outs}
+    comes = {heading(*s["pts"][-2:]): s for s in ins}
+    used, about = set(), []  # about: (movement's number, axis, does its left turn share the main green?)
+    for way, s in comes.items():
+        ways = {turn[(w - way) % 4]: goes[w] for w in goes if (w - way) % 4 in turn}
+        if not ways:
+            bad(id, "Traffic reaching this intersection from one side has nowhere to go but back. Join another road to it.")
+            continue
+        rules = movements(s["lanes"], {k: t["lanes"] for k, t in ways.items()})
+        for kind, t in ways.items():
+            used.add(t["id"])
+            about.append((len(n["roadLinks"]), way % 2, kind, s["lanes"] == 1 or (way + 2) % 4 not in comes))
+            link(n, kind, s, t, pairs(kind, rules[kind], s["lanes"], t["lanes"], "go_straight" in ways))
+    if any(t["id"] not in used for t in outs):
+        bad(id, "A road leaves this intersection that no traffic can get to. Join another road that leads in.")
+    if "stop" in n:
+        return
+    phases = n["trafficLight"]["lightphases"]
+    for axis in (0, 1):  # as on the grid: each street's main green, then its left arrow, if any left turn needs one
+        main = [k for k, a, kind, shares in about if a == axis and (kind != "turn_left" or shares)]
+        arrow = [k for k, a, kind, shares in about if a == axis and kind == "turn_left" and not shares]
+        for role, sel in enumerate((main, arrow)):
+            if sel:
+                phases += [{"time": 30, "availableRoadLinks": sel, "role": 2 * axis + role},
+                           {"time": yellow, "availableRoadLinks": []}]
+
+
+# ------------------------------------------------------------ saving
+def filename(name):
+    """A safe file name for a design called name, or None if there's nothing left of it."""
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "", name).strip()[:60]
+    return safe + ".json" if safe and not re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", safe) else None
+
+
+def save(d, folder=None):
+    """Save a cleaned design under its name, replacing any other of that name. False if the name won't do."""
+    folder, file = folder or FOLDER, filename(d["name"])
+    if not file:
+        return False
+    os.makedirs(folder, exist_ok=True)
+    part = os.path.join(folder, file + ".part")
+    with open(part, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    os.replace(part, os.path.join(folder, file))  # all or nothing, so a crash can't leave half a design
+    return True
+
+
+def saved(folder=None):
+    """Every design saved, by name. Files that aren't designs are left out."""
+    folder, out = folder or FOLDER, []
+    for file in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+        if file.endswith(".json"):
+            try:
+                with open(os.path.join(folder, file), encoding="utf-8") as f:
+                    out.append({**clean(json.load(f)), "name": file[:-5]})
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+    return out

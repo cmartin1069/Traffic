@@ -1,4 +1,6 @@
 """Road network model, loaded from CityFlow-format roadnet JSON."""
+import math
+
 from .geometry import Polyline, bezier, offset, trim, widened
 
 TAPER = 20.0  # m; how gradually a road widens for a left-turn lane
@@ -102,6 +104,8 @@ class Intersection:
         self.point = (d["point"]["x"], d["point"]["y"])
         self.width = d.get("width", 0)
         self.virtual = d.get("virtual", False)
+        self.hidden = d.get("hidden", False)  # only joins stretches of road, so it isn't drawn or counted as an intersection
+        self.vph, self.popular = d.get("vph", 0.0), d.get("popular", 0.0)  # at a map edge in a design (see design.py)
         self.opening = d.get("opening", False)  # a gap in a median, for U-turns
         tl = d.get("trafficLight") or {}
         self.phases = [] if self.virtual else [
@@ -132,7 +136,8 @@ class RoadNet:
             s, e = self.intersections[d["startIntersection"]], self.intersections[d["endIntersection"]]
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
-            road.axis = int(abs(pts[-1][1] - pts[0][1]) > abs(pts[-1][0] - pts[0][0]))  # 0 east-west, 1 north-south
+            road.axis = int(abs(pts[-1][1] - pts[-2][1]) > abs(pts[-1][0] - pts[-2][0]))  # 0 east-west, 1 north-south, where it ends
+            road.bend = d.get("bendSpeed", math.inf)  # m/s; the most its tightest bend allows
             road.kind = d.get("kind", "street")  # how people drive on it: "highway", "ramp" or "street" (see Road)
             road.limit = d.get("speedLimit")  # m/s; its own speed limit (None: the one for the whole layout)
             road.keep = d.get("keepLanes", False)  # no changing lanes on it (round a roundabout)

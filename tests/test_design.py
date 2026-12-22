@@ -1,0 +1,132 @@
+"""Designs made in the road editor: checking them, building them, driving on them, saving them."""
+import json
+import math
+import os
+import tempfile
+import unittest
+
+from traffic_sim import design as D
+from traffic_sim import settings as S
+from traffic_sim.live import LiveEngine, with_sliders
+
+
+def piece(id, type, x, y, **more):
+    return {"id": id, "type": type, "x": x, "y": y, **more}
+
+
+def road(id, a, b, **more):
+    return {"id": id, "a": a.split("."), "b": b.split("."), **more}
+
+
+def example():
+    with open(os.path.join(D.FOLDER, "Highway over a street.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def crossroads(control="lights", sides=4, lanes=2):
+    ends = [(2000, 0), (0, 2000), (-2000, 0), (0, -2000)][:sides]
+    return {"name": "x", "pieces": [piece("c", "cross", 0, 0, control=control)] + [
+        piece(f"e{k}", "edge", x, y, vph=200) for k, (x, y) in enumerate(ends)],
+        "roads": [road(f"r{k}", f"c.{k}", f"e{k}.0", lanes=lanes) for k in range(sides)]}
+
+
+def engine(d, **values):
+    net, problems, _ = D.build(D.clean(d))
+    assert net, problems
+    return LiveEngine(with_sliders(S.DEFAULTS, {"map.layout": 4, **values}), seed=1, roadnet=net)
+
+
+def problems(d):
+    return " ".join(p["text"] for p in D.build(D.clean(d))[1])
+
+
+class Driving(unittest.TestCase):
+    def drive(self, e, seconds):
+        """Run e, checking no one drives through anyone and everyone leaves at a map edge. Returns {vehicle: (from, to)}."""
+        went = {}
+        for _ in range(seconds):
+            before = dict(e.vehicles)
+            e.next_step()
+            e.frame()
+            for lst in e._occ.values():
+                self.assertFalse(any(b.pos - b.length < a.pos - 0.01 for a, b in zip(lst, lst[1:])))
+            for id, v in before.items():
+                if id not in e.vehicles:
+                    self.assertTrue(not v.d.is_link and v.d.road.end.virtual)
+                    went[id] = v.route[0].start.id, v.d.road.end.id
+        return went
+
+    def test_highway_over_a_street(self):
+        e = engine(example())
+        went = list(self.drive(e, 1500).values())
+        self.assertGreater(len(went), 1500)
+        west = [b for a, b in went if a == "p1"]
+        self.assertAlmostEqual(west.count("p2") / len(west), 0.8, delta=0.07)  # popularity 80, 10 and 10
+        self.assertTrue(any(a == "p3" and b == "p2" for a, b in went))  # up from the street onto the highway
+
+    def test_every_way_of_running_an_intersection(self):
+        for control in ("lights", "all", "ns", "ew"):
+            for sides in (3, 4):
+                for lanes in (1, 3):
+                    with self.subTest(control=control, sides=sides, lanes=lanes):
+                        e = engine(crossroads(control, sides, lanes))
+                        went = set(self.drive(e, 1500).values())
+                        self.assertEqual(len(went), sides * (sides - 1))  # from every side to every other
+
+    def test_a_change_of_speed_limit_partway(self):
+        d = example()
+        next(r for r in d["roads"] if r["id"] == "r2")["mph"] = 45
+        self.drive(engine(d), 300)
+
+    def test_drivers_slow_for_a_bend(self):
+        d = {"pieces": [piece("c", "cross", 0, 0), piece("k", "cross", 900, 900), piece("a", "edge", -1500, 0), piece("b", "edge", 900, 2500)],
+             "roads": [road("in", "a.0", "c.2"), road("bend", "c.0", "k.3", lanes=1, mph=60), road("out", "k.1", "b.0")]}
+        net, bad, notes = D.build(D.clean(d))
+        self.assertEqual(bad, [])
+        self.assertLess(notes["bend"], 60)
+        e = engine(d)
+        self.assertLess(max(l.max_speed for l in e.net.lanes if l.road.id == "d_bendf"), (notes["bend"] + 1) * S.MPH)
+
+
+class Checking(unittest.TestCase):
+    def test_says_what_is_wrong(self):
+        self.assertIn("nothing here", problems({"pieces": [], "roads": []}))
+        d = example()
+        self.assertEqual(problems(d), "")
+        without = lambda id: {**d, "roads": [r for r in d["roads"] if r["id"] != id]}
+        self.assertIn("off-ramp here isn't joined", problems(without("r9")))
+        self.assertIn("onto this bridge but not off", problems(without("r3")))
+        narrow = example()
+        next(r for r in narrow["roads"] if r["id"] == "r2")["lanes"] = 2
+        self.assertIn("must match", problems(narrow))
+        x = crossroads()
+        x["pieces"] += [piece("f", "edge", -1500, 700), piece("g", "edge", 1500, 700)]
+        x["roads"].append(road("over", "f.0", "g.0"))
+        self.assertIn("cross or overlap", problems(x))
+        close = crossroads()
+        close["pieces"][1]["x"] = 150
+        self.assertIn("too short", problems(close))
+
+    def test_wont_take_nonsense(self):
+        for bad in ([], {"pieces": 5}, {"pieces": [{"id": "a"}]}, {"pieces": [piece("a", "castle", 0, 0)]}, {"pieces": [piece("../a", "edge", 0, 0)]},
+                    {"pieces": [piece("a", "edge", math.nan, 0)]}, {"pieces": [], "roads": [road("r", "a.0", "b.0")]}):
+            with self.assertRaises((ValueError, TypeError, LookupError, AttributeError)):
+                D.clean(bad)
+
+
+class Saving(unittest.TestCase):
+    def test_save_and_load(self):
+        with tempfile.TemporaryDirectory() as folder:
+            d = D.clean({**example(), "name": "My ../road: 2"})
+            self.assertTrue(D.save(d, folder))
+            self.assertEqual(os.listdir(folder), ["My road 2.json"])
+            with open(os.path.join(folder, "junk.json"), "w") as f:
+                f.write("{")
+            (back,) = D.saved(folder)
+            self.assertEqual({**back, "name": d["name"]}, d)
+            self.assertFalse(D.save({**d, "name": "../"}, folder))
+            self.assertFalse(D.save({**d, "name": "CON"}, folder))
+
+
+if __name__ == "__main__":
+    unittest.main()

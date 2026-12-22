@@ -136,6 +136,26 @@ Pick **Circle (traffic waves)** in the Roads menu: a plain loop, 1 to 4 lanes, w
 - Shortcuts: cars only; the circle is drawn as four joined quarters; the speed limit is capped by what each lane's bend
   allows.
 
+#### Your own design
+
+Pick **Your own design** in the Roads menu to build roads from pieces, then press **Run traffic**. There's an example to
+start from under "Load a saved design".
+
+- Click a piece, then the map, to place it: an intersection, a bridge, a ramp pair (an off-ramp for one direction and an
+  on-ramp for the other), a single off-ramp or on-ramp, or a map edge. Pieces line up to a 100 ft grid.
+- Drag from one colored dot to another to join them with a road. Let go on empty map to end the road at a new map edge.
+  Roads curve to fit. Drag a piece to move it and its roads come along.
+- Click a piece or road to change it: lights or stop signs, lanes, speed limit, merge lane, which road is on top. R turns
+  a ramp piece, Delete removes, Ctrl+Z undoes. Changing a road's lanes changes them all along it, past ramps and bridges.
+- Each map edge has the vehicles an hour coming in, and how popular it is as a place to go compared with the others.
+- The page says what's missing or wrong, and where. It runs only once that's fixed.
+- Designs are saved as files in the `designs` folder. Work you haven't saved is still there when you come back in the same browser.
+- Two ramp pairs facing each other with a bridge between, and an intersection either side of the highway, make an interchange.
+- Drivers slow down for bends too tight for the speed limit. A road's tightest bend sets the pace for its whole length.
+- Shortcuts for now: intersections are square to the map (east-west and north-south); a road keeps the same lanes from one
+  intersection to the next; no roundabouts, medians, added left-turn lanes or banned left turns in a design; and an
+  off-ramp has no separate slowing lane before it.
+
 #### Kinds of road
 
 Each road in a `roadnet.json` can have a `kind`: `highway`, `ramp` or `street` (the default). Drivers go by the kind of road

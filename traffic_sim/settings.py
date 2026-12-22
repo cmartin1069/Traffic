@@ -92,7 +92,7 @@ DEFAULTS = {
     },
     "map": {
         "_notes": "Color of an intersection's stopped-vehicle count: yellow or red from this many up, otherwise green. "
-                  "layout (live page): 0 = city grid, 1 = highway with ramps, 2 = roundabout, 3 = circle.",
+                  "layout (live page): 0 = city grid, 1 = highway with ramps, 2 = roundabout, 3 = circle, 4 = your own design.",
         "layout": 0,
         "yellow_at_stopped": 10,
         "red_at_stopped": 25,

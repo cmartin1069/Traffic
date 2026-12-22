@@ -3,6 +3,7 @@ import json
 
 CANVAS = r"""const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 let D,W=0,H=0,scale=1,cx=0,cy=0,drag=null;
+const streets=()=>!D.layout||D.layout===4;  // a grid, or a design: are there intersections to draw?
 function resize(){const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);}
 resize();addEventListener('resize',resize);
 function setNet(d){  // show a road network, zoomed to fit
@@ -41,7 +42,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
   ctx.lineCap='butt';ctx.lineJoin='round';
   ctx.fillStyle='#2a2f37';
-  for(const p of D.layout?[]:D.intersections){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  for(const p of streets()?D.intersections:[]){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
   for(const [x,y,l,axis,w] of D.openings||[]){const a=(axis?w:l)*scale,b=(axis?l:w)*scale;ctx.fillRect(X(x)-a,Y(y)-b,2*a,2*b)}  // gaps in a median
   for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
   for(const t of D.tapers||[]){ctx.beginPath();ctx.moveTo(X(t[0]),Y(t[1]));ctx.lineTo(X(t[2]),Y(t[3]));ctx.lineTo(X(t[4]),Y(t[5]));ctx.fill()}  // merge lanes narrowing off
@@ -49,6 +50,10 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   if(scale>0.6){ctx.strokeStyle='#454c57';ctx.lineWidth=1;ctx.setLineDash([6,8]);
     for(const l of D.lanes){ctx.lineWidth=Math.max(0.5,0.12*scale);path(l,1);ctx.stroke()}ctx.setLineDash([])}
   ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;for(const l of D.links){path(l,0);ctx.stroke()}
+  for(const [x,y,ns,along,out] of D.bridges||[]){const a=(ns?out:along)*scale,b=(ns?along:out)*scale;  // the road on top, and its railings
+    ctx.fillStyle='#343a44';ctx.fillRect(X(x)-a,Y(y)-b,2*a,2*b);ctx.strokeStyle='#9aa3b2';ctx.lineWidth=Math.max(1,.5*scale);ctx.beginPath();
+    for(const s of [-1,1]){if(ns){ctx.moveTo(X(x)+s*a,Y(y)-b);ctx.lineTo(X(x)+s*a,Y(y)+b)}else{ctx.moveTo(X(x)-a,Y(y)+s*b);ctx.lineTo(X(x)+a,Y(y)+s*b)}}ctx.stroke()}
+  const below=(x,y,h)=>(D.bridges||[]).some(([u,v,ns,along,out])=>Math.abs(x-u)<(ns?out:along)&&Math.abs(y-v)<(ns?along:out)&&Math.abs(Math.sin(h))>.7==!ns);
   for(const [n,start,from,to] of D.barriers||[]){  // closed stretches of lane (live page); start is null for a whole block
     ctx.strokeStyle='#ff5fd2';ctx.setLineDash(start===null?[7,5]:[]);stretch(D.lanes[n],from,to)}
   ctx.setLineDash([]);
@@ -62,6 +67,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     let x=va[k+1],y=va[k+2],h=va[k+3];const j=cacheM.get(va[k]);let moving=true;
     if(j!==undefined){const dx=vb[j+1]-x,dy=vb[j+2]-y;moving=Math.hypot(dx,dy)>0.1*D.interval;
       x+=dx*a;y+=dy*a;let dh=vb[j+3]-h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));h+=dh*a}
+    if(D.bridges&&below(x,y,h))continue;  // out of sight under a bridge
     const L=va[k+4]*scale,truck=va[k+5]&1,turn=va[k+5]>>1,Wd=(truck?2.5:1.9)*scale;
     ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(-h);
     ctx.fillStyle=truck?'#ffa53a':'#4ea1ff';ctx.fillRect(-L/2,-Wd/2,L,Wd);
@@ -82,7 +88,7 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
     if(greens)put(greens.toFixed(1),greens>1?'#ff6369':'#6fb7ff',far?11:Math.min(13,2.6*scale),far?-26:4*scale+18)});
   ctx.textBaseline='alphabetic';ctx.textAlign='left';
   const [yellow,red]=D.colors||[10,25];
-  if(!D.layout)D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
+  if(streets())D.intersections.forEach((p,n)=>{  // vehicles per minute and vehicles stopped, off the corner of each intersection
     const x=X(p[0]+p[2])+(far?42:4),y=Y(p[1]+p[2])-5,stopped=A[5][n],color=stopped>=red?'#ff6369':stopped>=yellow?'#ffd60a':'#3dd68c';
     for(const [num,unit,c,up] of [[A[4][n],' veh/min','#e4e6ea',17],[stopped,' stopped',color,0]]){
       let at=x;
