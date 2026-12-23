@@ -97,7 +97,7 @@ class MapFiles(unittest.TestCase):
             self.assertEqual([names[r] for r in d["over"][0]][0], top)
 
     def test_a_highway_comes_in_without_its_ramps(self):
-        h = [street((-900, 15), (900, 15), kind="motorway", oneway="-1", lanes="3", ref="I 1"), street((-900, -15), (-200, -15), (900, -15), kind="motorway", lanes="3")]
+        h = [street((-900, 15), (900, 15), kind="motorway", oneway="-1", lanes="3", ref="I 1"), street((-900, -15), (-200, -15), (900, -15), kind="motorway", lanes="3", ref="I 1")]
         d, _, say = self.ready(osm_file(h + [street((-200, -15), (0, -200), kind="motorway_link"), street((0, -900), (0, -200), (0, 900), kind="primary", bridge="yes")]))
         self.assertEqual(sorted((r["kind"], r["oneway"]) for r in d["roads"]), [("highway", True), ("highway", True), ("street", False)])
         self.assertEqual(len(d["over"]), 2)
@@ -133,6 +133,42 @@ class MapFiles(unittest.TestCase):
         self.assertIn("1 loop", say)
         self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), 2)
         self.assertEqual(sum(p["type"] == "edge" for p in d["pieces"]), 4)
+
+    def test_divided_roads(self):
+        two = lambda name, line, **t: [street(*line(10), oneway="yes", kind="tertiary", name=name, lanes="2", **t),
+                                       street(*line(-10)[::-1], oneway="yes", kind="tertiary", name=name, lanes="2", **t)]
+        # two of them cross, and a side street meets only the near side of one
+        ways = two("First", lambda y: [(900, y), (200, y), (10, y), (-10, y), (-900, y)] if y > 0 else [(900, y), (10, y), (-10, y), (-900, y)]) + \
+            two("Second", lambda x: [(x, -900), (x, -10), (x, 10), (x, 900)]) + [street((200, 10), (200, 900), name="Side")]
+        d, net, say = self.ready(osm_file(ways, {(10, 10): {"highway": "traffic_signals"}}))
+        self.assertEqual(sorted(len(p["arms"]) for p in d["pieces"] if p["type"] == "cross"), [3, 4])
+        self.assertEqual(max((p for p in d["pieces"] if p["type"] == "cross"), key=lambda p: len(p["arms"]))["control"], "lights")
+        self.assertEqual({(r["oneway"], r["lanes"]) for r in d["roads"] if r["name"] != "Side"}, {(False, 2)})
+        self.assertIn("without the strip down the middle: First, Second", say)
+        e = LiveEngine(with_sliders(S.DEFAULTS, {"map.layout": 4}), seed=1, roadnet=net)
+        for _ in range(900):
+            e.next_step()
+        self.assertGreater(len(e.crossings), 20)
+
+    def test_a_divided_road_with_a_dead_end(self):
+        d, _, say = self.ready(osm_file([street((0, -900), (0, 0), (0, 900), kind="tertiary"), street((300, 0), (320, 0)),
+                                         street((0, 0), (20, -8), (280, -8), (300, 0), oneway="yes", name="Out"),
+                                         street((300, 0), (280, 8), (20, 8), (0, 0), oneway="yes", name="Out")]))
+        [r] = [r for r in d["roads"] if r.get("name") == "Out"]
+        self.assertFalse(r["oneway"])
+        self.assertNotIn("loop", say)
+
+    def test_both_sides_mapped_going_the_same_way(self):
+        side = lambda x: street((0, -40), (x, -20), (x, 20), (0, 40), kind="tertiary", oneway="yes", name="Ave")
+        d, _, say = self.ready(osm_file([street((0, -900), (0, -40), kind="tertiary", name="Ave"), side(6), side(-6),
+                                         street((0, 40), (0, 900), kind="tertiary", name="Ave")]))
+        self.assertEqual([r["oneway"] for r in d["roads"]], [False])
+        self.assertIn("both sides of a stretch of Ave going the same way", say)
+
+    def test_intersections_close_together(self):
+        for gap, want in ((30, 1), (65, 2)):  # really one; or two, moved a little apart
+            d, _, _ = self.ready(osm_file([street((-900, 0), (0, 0), (gap, 0), (900, 0), kind="tertiary"), street((0, 0), (0, 900)), street((gap, 0), (gap, -900))]))
+            self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), want)
 
     def test_only_the_bigger_roads(self):
         d, _, _ = self.ready(cross(), bigger_only=True)
