@@ -13,6 +13,10 @@ PANEL = r"""<div id="edui" hidden>
   <div class="row"><input id="edname" type="text" maxlength="60" placeholder="Name this design" aria-label="Design name"><button id="edsave">Save</button></div>
   <div class="row"><select id="edload" aria-label="Load a saved design"></select></div>
   <div class="muted" id="edsaved" role="status"></div>
+  <h2>Bring in a real map</h2>
+  <div class="muted">On openstreetmap.org, find a small area (10 to 20 intersections), press Export, then pick the file here.</div>
+  <div class="row"><label>Roads <select id="edwhich"><option value="">Every street</option><option value="1">Bigger roads only</option></select></label><button id="edmap">Pick a map file</button><input id="edfile" type="file" accept=".osm,.xml" hidden></div>
+  <div class="muted" id="edcame" role="status"></div>
 </div>"""
 
 STYLE = r"""#edtools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
@@ -299,9 +303,14 @@ function drawEditor(){
       else if(p.type==='edge'){ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle=tint(p.id,'#2a7d53');ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=sel?'#fff':'#3dd68c';ctx.stroke();
         ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#e4e6ea';ctx.fillText(outOnly(p)?'way out':p.vph.toLocaleString()+'/hr in',x,y-15)}
       else if(!joined(p.id,'0')&&!joined(p.id,'1')){ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#e4e6ea';ctx.fillText('bridge',x,y+34)}}}
+  const longest={};for(const r of ed.d.roads)if(r.name){const pts=roadPoints(r),n=pts.reduce((s,q,i)=>s+(i?near(q,pts[i-1]):0),0);if(!longest[r.name]||n>longest[r.name][0])longest[r.name]=[n,pts]}
   for(const c of crossings()){const r=byId(ed.d.roads,c.top),w=wide(2*c.half/LANE,c.two?4:3),rail=Math.max(5,3*scale),on=c.key===ed.sel;  // bridges, railings and all
     line(c.pts,w+rail,on?'#fff':'#9aa3b2');const color=on?'#2f6fb5':tint(c.top,!r||r.kind==='highway'?'#434b58':r.kind==='ramp'?'#4a4560':'#363d47');
     if(c.two)twoWay(c.pts,Math.round(c.half/LANE),color);else{line(c.pts,w,color);if(r&&r.oneway)arrow(c.pts,'#cdd3dc')}}
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  const label=(t,x,y,font,color)=>{ctx.font=font;ctx.lineWidth=3;ctx.strokeStyle='#14171c';ctx.strokeText(t,x,y);ctx.fillStyle=color;ctx.fillText(t,x,y)};
+  for(const [t,[n,pts]] of Object.entries(longest))if(n*FT*scale>90){const [x,y]=px(between(pts,n/2,n)[0]);label(t,x,y,'11px system-ui,sans-serif','#cdd3dc')}  // street names, once each
+  for(const p of ed.d.pieces)if(p.type==='cross'&&guessed(p,'control')){const [x,y]=px([p.x,p.y]);label('?',x+15,y-13,'700 14px system-ui,sans-serif','#ffb224')}
   const drawing=ed.act&&ed.act.kind==='road';
   for(const p of ed.d.pieces)for(const k of portsOf(p))if(!joined(p.id,k)&&(p.type!=='edge'||drawing)){const [x,y]=portSpot(p,k),on=ed.mouse&&near(ed.mouse,[x,y])<13;
     ctx.beginPath();ctx.arc(x,y,on?8:6,0,7);ctx.fillStyle=k==='off'||k==='on'?'#c084fc':k==='inner'||k==='outer'?'#ffd60a':'#4ea1ff';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke()}
@@ -314,16 +323,18 @@ function drawEditor(){
     ctx.strokeStyle='#4ea1ff';ctx.lineWidth=2;ctx.strokeRect(x-11,y-11,22,22);ctx.font='12px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#e4e6ea';ctx.fillText(TYPES[ed.tool][0],x+17,y)}
   const bar=[100,500,1000,5000,10000].find(s=>s*FT*scale>60)||50000,w=bar*FT*scale;  // how big things are
   ctx.strokeStyle='#8b919c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(W-20-w,H-18);ctx.lineTo(W-20,H-18);ctx.stroke();
-  ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#8b919c';ctx.fillText(bar.toLocaleString()+' ft',W-20-w/2,H-24)}
+  ctx.font='11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='#8b919c';ctx.fillText(bar.toLocaleString()+' ft',W-20-w/2,H-24);
+  if(ed.d.credit){ctx.textAlign='right';ctx.fillText('Map data © OpenStreetMap contributors',W-20,H-42)}}
 // --- the panel
 const outOnly=p=>{const r=joined(p.id,'0');return !!r&&(r.oneway?r.b[0]===p.id:r.kind==='ramp'&&(r.a[1]==='off'||r.b[1]==='off'))};  // an off-ramp or one-way road only leads out here
 function hint(t){$('edhint').textContent=t||(ed.tool?`${TYPES[ed.tool][1]} Click the map to place it. Esc: never mind.`:
   'Click a piece above, then the map. Drag from a colored dot to another to join them with a road; let go on empty map to end it at a map edge. Roads that cross get a bridge: click it to say which is on top, or to make it an intersection or a roundabout. Click a road, then pull it anywhere to bend it; double-click a bend to take it out. Click an intersection, then drag its white squares to change its angles. Drag a piece to move it, or the map to pan. Scroll to zoom.')}
 function field(label,make){const l=document.createElement('label');l.className='f';l.append(label,make);$('edprops').append(l)}
-function number(label,o,key,lo,hi,step,then){const i=document.createElement('input');Object.assign(i,{type:'number',min:lo,max:hi,step,value:o[key]});
-  i.onchange=()=>{const v=Math.min(hi,Math.max(lo,Math.round(+i.value)||0));change(()=>{o[key]=v;if(then)then(v)})};field(label,i)}
-function choose(label,o,key,opts,then){const s=document.createElement('select');for(const [v,t] of opts)s.add(new Option(t,v));s.value=o[key];
-  s.onchange=()=>{const v=typeof o[key]==='number'?+s.value:s.value;change(()=>{o[key]=v;if(then)then(v)})};field(label,s)}
+const guessed=(o,key)=>(o.guess||[]).includes(key),sure=(o,key)=>{if(guessed(o,key))o.guess=o.guess.filter(k=>k!==key)};  // what a map didn't say
+function number(label,o,key,lo,hi,step,then){if(guessed(o,key))label+=' (a guess)';const i=document.createElement('input');Object.assign(i,{type:'number',min:lo,max:hi,step,value:o[key]});
+  i.onchange=()=>{const v=Math.min(hi,Math.max(lo,Math.round(+i.value)||0));change(()=>{o[key]=v;sure(o,key);if(then)then(v)})};field(label,i)}
+function choose(label,o,key,opts,then){if(guessed(o,key))label+=' (a guess)';const s=document.createElement('select');for(const [v,t] of opts)s.add(new Option(t,v));s.value=o[key];
+  s.onchange=()=>{const v=typeof o[key]==='number'?+s.value:s.value;change(()=>{o[key]=v;sure(o,key);if(then)then(v)})};field(label,s)}
 function act(label,f){const b=document.createElement('button');b.textContent=label;b.onclick=f;$('edprops').lastChild.append(b)}
 function buttons(){const d=document.createElement('div');d.className='row';$('edprops').append(d)}
 function note(t){const d=document.createElement('div');d.className='muted';d.textContent=t;$('edprops').append(d)}
@@ -332,7 +343,7 @@ function panel(){
   for(const b of $('edtools').children)b.setAttribute('aria-pressed',b.dataset.type===ed.tool);
   $('edundo').disabled=!ed.undo.length;hint();
   const box=$('edprops'),p=piece(ed.sel),r=byId(ed.d.roads,ed.sel);box.textContent='';
-  if(p||r){const h=document.createElement('h2');h.textContent='Selected: '+(p?TYPES[p.type][0].toLowerCase():{street:'street',highway:'highway',ramp:'ramp'}[r.kind]);box.append(h)}
+  if(p||r){const h=document.createElement('h2');h.textContent='Selected: '+(p?TYPES[p.type][0].toLowerCase():(r.name?r.name+', ':'')+{street:'street',highway:'highway',ramp:'ramp'}[r.kind]);box.append(h)}
   if(p){
     if(p.type==='edge'){if(outOnly(p))note('The road here only leads out, so no traffic comes in.');else number('Vehicles an hour coming in',p,'vph',0,9000,50);
       number('How popular to go to (0-100)',p,'popular',0,100,5);
@@ -357,7 +368,7 @@ function panel(){
     if(r.kind!=='ramp'&&!all.some(s=>[s.a[1],s.b[1]].some(k=>k==='inner'||k==='outer')))choose('Kind of road',r,'kind',[['street','Street'],['highway','Highway']],v=>all.forEach(s=>s.kind=v));
     if(canOneWay(r)&&all.every(canOneWay)){const s=document.createElement('select');s.add(new Option('Both ways','two'));s.add(new Option('One way','one'));s.value=r.oneway?'one':'two';
       s.onchange=()=>{const one=s.value==='one';change(()=>oneWayAll(r,all,one))};field('Traffic goes',s)}
-    if(r.kind!=='ramp')choose(r.oneway?'Lanes':'Lanes each way',r,'lanes',[1,2,3,4].map(n=>[n,n]),v=>all.forEach(s=>s.lanes=v));
+    if(r.kind!=='ramp')choose(r.oneway?'Lanes':'Lanes each way',r,'lanes',[1,2,3,4].map(n=>[n,n]),v=>all.forEach(s=>{s.lanes=v;sure(s,'lanes')}));
     else if(!ports.includes('on'))choose('Lanes at the end of the ramp',r,'lanes',[1,2,3].map(n=>[n,n]));
     number('Speed limit, mph',r,'mph',10,80,5);
     if(ed.notes[r.id])note(`Its bend is too tight for that: drivers will slow to about ${ed.notes[r.id]} mph there.`);
@@ -386,6 +397,14 @@ $('edload').onchange=()=>{const d=ed.saved[$('edload').value];$('edload').value=
 $('edname').oninput=()=>{ed.d.name=$('edname').value;$('edsaved').textContent='';changed()};
 $('ednew').onclick=()=>{change(()=>{ed.d={name:'',pieces:[],roads:[],over:[]};ed.sel=null;ed.from=''});$('edname').value='';$('edsaved').textContent='';fit()};
 $('edundo').onclick=undo;
+$('edmap').onclick=()=>$('edfile').click();
+$('edfile').onchange=async()=>{const f=$('edfile').files[0],say=t=>{$('edcame').textContent='';for(const s of t){const d=document.createElement('p');d.textContent=s;$('edcame').append(d)}};$('edfile').value='';if(!f)return;
+  if(f.size>30e6)return say(['That file is too big. Export a smaller area.']);
+  say(['Reading the map…']);$('edmap').disabled=true;
+  try{const r=await post('/import',{map:await f.text(),bigger:!!$('edwhich').value});if(!ed.on)return;if(r.error)return say([r.error]);
+    remember();ed.d=r.design;ed.from='';ed.sel=ed.tool=null;ed.d.name=f.name.replace(/\.[^.]*$/,'').slice(0,60);$('edname').value=ed.d.name;$('edsaved').textContent='';changed();fit();
+    say([...r.say,'An orange ? is an intersection whose lights or stop signs are a guess.','Undo brings back what you had before.'])}
+  catch(e){say(['The map couldn\'t be read.'])}finally{$('edmap').disabled=false}};
 $('edsnap').onchange=()=>{SNAP=+$('edsnap').value;$('edsnap').blur()};
 for(const [t,[label,about]] of Object.entries(TYPES)){const b=document.createElement('button');b.textContent=label;b.title=about;b.dataset.type=t;
   b.onclick=()=>{ed.tool=ed.tool===t?null:t;panel()};$('edtools').append(b)}

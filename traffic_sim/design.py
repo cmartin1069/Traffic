@@ -17,6 +17,8 @@ Where two roads (or a road and a ramp piece) cross without a piece between them,
 [id on top, id below] pairs; for a pair that isn't listed, it's the later one in the design, pieces coming before roads.
 Each road is {"id", "a": [piece, port], "b": [piece, port], "kind", "lanes" (each way), "mph", "oneway" (from a to b), "via" (the
 points it winds through, in order from a to b)}. Roads are two-way unless oneway; ramps always go one way.
+A design that came from a map (see osm.py) also has "credit", whose map it is; its roads may have a "name", and its pieces and roads a
+"guess": which of their settings the map didn't give.
 """
 import json
 import math
@@ -82,7 +84,7 @@ def clean(d):
             if kind != "off":
                 q["merge"] = num(p.get("merge", 1000), 200, 2000)
         kinds[q["id"]] = kind
-        pieces.append(q)
+        pieces.append({**q, **marks(p, ("control", "vph"))})
     ids = set()
     for r in d.get("roads", []):
         ends = [[ident(e[0]), str(e[1])] for e in (r["a"], r["b"])]
@@ -95,12 +97,20 @@ def clean(d):
         roads.append({"id": r["id"], "a": ends[0], "b": ends[1], "kind": road_kind(ends, r.get("kind")),
                       "lanes": int(num(r.get("lanes", 2), 1, 4)), "mph": num(r.get("mph", 40), 10, 80),
                       "oneway": bool(r.get("oneway")) and not {ends[0][1], ends[1][1]} & {"off", "on", "inner", "outer"},
-                      "via": [[num(x, -1e5, 1e5), num(y, -1e5, 1e5)] for x, y in r.get("via") or []]})
+                      "via": [[num(x, -1e5, 1e5), num(y, -1e5, 1e5)] for x, y in r.get("via") or []],
+                      **({"name": str(r["name"])[:60]} if r.get("name") else {}), **marks(r, ("lanes", "mph"))})
     over = {}
     for a, b in d.get("over", [])[:1000]:
         if isinstance(a, str) and isinstance(b, str) and a != b and {a, b} <= ids | set(kinds):
             over[frozenset((a, b))] = [a, b]
-    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads, "over": list(over.values())}
+    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads, "over": list(over.values()),
+            **({"credit": "OpenStreetMap"} if d.get("credit") == "OpenStreetMap" else {})}
+
+
+def marks(x, allowed):
+    """Which of a piece's or road's settings are guesses."""
+    guess = [k for k in allowed if k in (x.get("guess") or ())]
+    return {"guess": guess} if guess else {}
 
 
 def road_kind(ends, wanted):
@@ -644,9 +654,14 @@ def bridges(d, at, lines):
             if from_line(spots[i], metres(pts)) < (r - 2 if i in near else r + max(l, right) + 2):
                 wrong.append((i, on, "This road runs across a roundabout. Move one of them."))
         wrong += [(i, j, "These roundabouts overlap. Move them apart.") for j, s in rounds.items() if i < j and math.dist(spots[i], spots[j]) < r + s]
+    boxes = []  # round each line, with its width and to spare
+    for _, _, pts, l, r in lines:
+        (xs, ys), spare = zip(*metres(pts)), 2 * max(l, r) + 5
+        boxes.append((min(xs) - spare, min(ys) - spare, max(xs) + spare, max(ys) + spare))
     for k, (on1, near1, pts1, l1, r1) in enumerate(lines):
-        for on2, near2, pts2, l2, r2 in lines[k + 1:]:
-            if on1 == on2:
+        for j, (on2, near2, pts2, l2, r2) in enumerate(lines[k + 1:], k + 1):
+            one, two = boxes[k], boxes[j]
+            if on1 == on2 or one[0] > two[2] or two[0] > one[2] or one[1] > two[3] or two[1] > one[3]:
                 continue
             if near1 & near2:  # they meet at a piece: do they cross anywhere else?
                 a, b, h1, h2 = metres(shorter(pts1)), metres(shorter(pts2)), max(l1, r1), max(l2, r2)

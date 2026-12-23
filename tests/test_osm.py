@@ -1,0 +1,180 @@
+"""Bringing OpenStreetMap files in as designs. The maps here are made up."""
+import json
+import math
+import threading
+import unittest
+import urllib.request
+
+from traffic_sim import design as D
+from traffic_sim import osm
+from traffic_sim import settings as S
+from traffic_sim.live import LiveEngine, make_server, with_sliders
+
+
+def osm_file(ways, signs=None, box=(-500, -400, 500, 400)):
+    """A map file. ways: [([(x, y), ...], {tag: value})], in metres; signs: {(x, y): {tag: value}}."""
+    ids, out = {}, []
+    lat, lon = lambda y: 40 + y / 111_320, lambda x: -95 + x / (111_320 * math.cos(math.radians(40)))
+    tags = lambda t: "".join(f'<tag k="{k}" v="{v}"/>' for k, v in t.items())
+    for pts, t in ways:
+        out.append("<way>" + "".join(f'<nd ref="{ids.setdefault(p, len(ids) + 1)}"/>' for p in pts) + tags(t) + "</way>")
+    spots = [f'<node id="{i}" lat="{lat(y):.8f}" lon="{lon(x):.8f}">{tags((signs or {}).get((x, y), {}))}</node>' for (x, y), i in ids.items()]
+    b = f'<bounds minlat="{lat(box[1])}" minlon="{lon(box[0])}" maxlat="{lat(box[3])}" maxlon="{lon(box[2])}"/>' if box else ""
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6">' + b + "".join(spots + out) + "</osm>"
+
+
+def street(*pts, kind="residential", **tags):
+    return list(pts), {"highway": kind, **tags}
+
+
+def cross(signs=None, **tags):
+    """A busy road and a small one that meet in the middle."""
+    return osm_file([street((-900, 0), (0, 0), (900, 0), kind="secondary", name="Main", **tags), street((0, -900), (0, 0), (0, 900), name="Side")], signs)
+
+
+class MapFiles(unittest.TestCase):
+    def ready(self, text, **more):
+        d, say = osm.read(text, **more)
+        net, problems, _ = D.build(d)
+        self.assertEqual(problems, [])
+        self.assertEqual(D.clean(json.loads(json.dumps(d))), d)  # it can be saved as it is
+        return d, net, " ".join(say)
+
+    def one(self, d, type):
+        [p] = [p for p in d["pieces"] if p["type"] == type]
+        return p
+
+    def test_a_crossroads(self):
+        d, net, say = self.ready(cross())
+        p = self.one(d, "cross")
+        self.assertEqual(sorted(p["arms"]), [0, 90, 180, 270])
+        self.assertAlmostEqual(math.hypot(p["x"], p["y"]), 0, delta=1)
+        ends = sorted(round(math.hypot(q["x"], q["y"])) for q in d["pieces"] if q["type"] == "edge")
+        for far, want in zip(ends, (400, 400, 500, 500)):  # cut off where the map ends
+            self.assertAlmostEqual(far * D.FT, want, delta=1)
+        self.assertEqual({r["name"] for r in d["roads"]}, {"Main", "Side"})
+        self.assertIn("1 intersection,", say)
+        e = LiveEngine(with_sliders(S.DEFAULTS, {"map.layout": 4}), seed=1, roadnet=net)
+        for _ in range(900):
+            e.next_step()
+        self.assertGreater(len(e.crossings), 20)
+
+    def test_what_the_map_says_and_what_is_guessed(self):
+        for tags, lanes, mph, guess in (({}, 2, 40, ["lanes", "mph"]), ({"lanes": "2", "maxspeed": "35 mph"}, 1, 35, []), ({"lanes": "5"}, 2, 40, ["mph"]),
+                                        ({"maxspeed": "50"}, 2, 30, ["lanes"]), ({"lanes:forward": "3", "lanes:backward": "2", "maxspeed": "fast"}, 3, 40, ["mph"]),
+                                        ({"lanes": "3", "oneway": "yes"}, 3, 40, ["mph"])):
+            d, _, _ = self.ready(cross(**tags))
+            r = next(r for r in d["roads"] if r["name"] == "Main")
+            self.assertEqual((r["lanes"], r["mph"], r.get("guess", [])), (lanes, mph, guess), tags)
+
+    def test_who_goes_when(self):
+        light, stop = {"highway": "traffic_signals"}, {"highway": "stop"}
+        at = lambda signs: self.one(self.ready(cross(signs))[0], "cross")
+        self.assertEqual((at({})["control"], at({}).get("guess")), ("ns", ["control"]))  # the smaller street stops
+        self.assertEqual((at({(0, 0): light})["control"], at({(0, 0): light}).get("guess")), ("lights", None))
+        self.assertEqual(at({(0, 0): {**stop, "stop": "all"}})["control"], "all")
+        # signs a little way up the roads that have to stop
+        ways = lambda: [street((-900, 0), (-15, 0), (0, 0), (15, 0), (900, 0)), street((0, -900), (0, -15), (0, 0), (0, 15), (0, 900))]
+        for signs, want in ((((-15, 0), (15, 0)), "ew"), (((0, 15), (0, -15)), "ns"), (((0, 15), (0, -15), (15, 0), (-15, 0)), "all")):
+            p = self.one(self.ready(osm_file(ways(), dict.fromkeys(signs, stop)))[0], "cross")
+            self.assertEqual((p["control"], p.get("guess")), (want, None))
+        self.assertEqual(self.one(self.ready(osm_file(ways(), {(15, 0): light}))[0], "cross")["control"], "lights")
+
+    def test_one_way_streets_and_which_way(self):
+        for tag, x in (("yes", -1), ("-1", 1)):
+            d, _, _ = self.ready(cross(oneway=tag))
+            at = {p["id"]: p for p in d["pieces"]}
+            mine = [r for r in d["roads"] if r["oneway"]]
+            self.assertEqual(len(mine), 2)
+            for r in mine:
+                self.assertGreater((at[r["a"][0]]["x"] - at[r["b"][0]]["x"]) * x, 0)
+
+    def test_which_road_is_on_top(self):
+        a, b = ((-900, 0), (900, 0)), ((0, -900), (0, 900))
+        for one, two, top in (({"bridge": "yes", "layer": "1"}, {}, "A"), ({}, {"bridge": "yes"}, "B"), ({"tunnel": "yes"}, {}, "B"), ({"layer": "-1"}, {}, "B")):
+            d, _, _ = self.ready(osm_file([street(*a, name="A", **one), street(*b, name="B", **two)]))
+            names = {r["id"]: r["name"] for r in d["roads"]}
+            self.assertEqual([names[r] for r in d["over"][0]][0], top)
+
+    def test_a_highway_comes_in_without_its_ramps(self):
+        h = [street((-900, 15), (900, 15), kind="motorway", oneway="-1", lanes="3", ref="I 1"), street((-900, -15), (-200, -15), (900, -15), kind="motorway", lanes="3")]
+        d, _, say = self.ready(osm_file(h + [street((-200, -15), (0, -200), kind="motorway_link"), street((0, -900), (0, -200), (0, 900), kind="primary", bridge="yes")]))
+        self.assertEqual(sorted((r["kind"], r["oneway"]) for r in d["roads"]), [("highway", True), ("highway", True), ("street", False)])
+        self.assertEqual(len(d["over"]), 2)
+        self.assertIn("ramps and separate turning lanes (1 on the map)", say)
+
+    def test_a_roundabout_with_islands(self):
+        at = lambda deg, r=20: (round(r * math.cos(math.radians(deg)), 3), round(r * math.sin(math.radians(deg)), 3))
+        ring = [at(k) for k in range(0, 360, 15)]
+        ways = [(ring[:13], {"highway": "tertiary", "junction": "roundabout"}), (ring[12:] + ring[:1], {"highway": "tertiary", "junction": "roundabout"})]
+        for deg in (0, 90, 195, 270):
+            ways += [street(at(deg, 60), at(deg + 15), oneway="yes", kind="tertiary"), street(at(deg - 15), at(deg, 60), oneway="yes", kind="tertiary"),
+                     street(at(deg, 60), at(deg, 900), kind="tertiary")]
+        d, _, _ = self.ready(osm_file(ways))
+        p = self.one(d, "round")
+        self.assertAlmostEqual(p["diameter"] * D.FT, 46, delta=4)
+        self.assertEqual(sorted(k for r in d["roads"] for q, k in (r["a"], r["b"]) if q == p["id"]), ["0", "2", "4", "6"])
+        self.assertEqual([r["oneway"] for r in d["roads"]], [False] * 4)
+
+    def test_a_road_follows_its_shape_on_the_map(self):
+        shape = [(x, 100 * math.sin(x / 120)) for x in range(-900, 901, 30)]
+        d, _, _ = self.ready(osm_file([street(*shape, kind="tertiary")]))
+        [r] = d["roads"]
+        at = {p["id"]: p for p in d["pieces"]}
+        line = D.winding(D.port(at[r["a"][0]], "0")[0], None, D.port(at[r["b"][0]], "0")[0], None, r["via"])
+        want = [(x / D.FT, y / D.FT) for x, y in shape if abs(x) < 480]
+        self.assertLess(max(D.from_line(q, line) for q in want), 30)
+
+    def test_dead_ends_and_loops(self):
+        main = street((-900, 0), (-200, 0), (0, 0), (200, 0), (900, 0), kind="tertiary")
+        d, _, say = self.ready(osm_file([main, street((-200, 0), (-200, 50)), street((200, 0), (200, 200)),
+                                         street((0, 0), (0, -200)), street((0, -200), (50, -250), (0, -300), (-50, -250), (0, -200))]))
+        self.assertIn("1 dead end shorter", say)
+        self.assertIn("1 loop", say)
+        self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), 2)
+        self.assertEqual(sum(p["type"] == "edge" for p in d["pieces"]), 4)
+
+    def test_only_the_bigger_roads(self):
+        d, _, _ = self.ready(cross(), bigger_only=True)
+        self.assertEqual([r["name"] for r in d["roads"]], ["Main"])
+        with self.assertRaisesRegex(osm.MapError, "no bigger roads"):
+            osm.read(osm_file([street((-900, 0), (900, 0))]), bigger_only=True)
+
+    def test_tilted_grids_come_in_ready_to_run(self):
+        for tilt in range(0, 90, 15):
+            c, s = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+            at = lambda x, y: (round(x * c - y * s, 2), round(x * s + y * c, 2))
+            xs, ys = (-240, -80, 80, 240), (-120, 0, 120)
+            self.ready(osm_file([street(*(at(x, y) for x in (-900, *xs, 900))) for y in ys] + [street(*(at(x, y) for y in (-900, *ys, 900))) for x in xs]))
+
+    def test_no_bounds_and_a_road_that_leaves_right_at_a_point(self):
+        self.ready(osm_file([street((-900, 0), (0, 0), (900, 0)), street((0, -900), (0, 0), (0, 900))], box=None))
+        d, _, _ = self.ready(osm_file([street((-900, 0), (-500, 0), (0, 0), (500, 0), (900, 0)), street((0, -900), (0, 0), (0, 900))]))
+        self.assertEqual(len(d["roads"]), 4)
+
+    def test_files_that_will_not_do(self):
+        big = [street((x, -900), *((x, y) for y in range(-390, 391, 60)), (x, 900)) for x in range(-480, 481, 60)] + \
+              [street((-900, y), *((x, y) for x in range(-480, 481, 60)), (900, y)) for y in range(-390, 391, 60)]
+        for text, why in (("", "isn't an OpenStreetMap file"), ("<osm", "isn't an OpenStreetMap file"), ("<html></html>", "isn't an OpenStreetMap file"),
+                          ("PK\x00\x01", "isn't an OpenStreetMap file"), ("<osm></osm>", "no roads"), ('<!DOCTYPE x [<!ENTITY a "b">]><osm/>', "isn't"),
+                          ('<osm><node id="1" lat="x" lon="2"/></osm>', "damaged"), ('<osm><node id="1" lat="nan" lon="2"/></osm>', "damaged"),
+                          (osm_file([([(0, 0), (9, 9)], {"highway": "footway"})]), "no roads"), (osm_file(big), "too big")):
+            with self.assertRaisesRegex(osm.MapError, why):
+                osm.read(text)
+
+    def test_the_page_can_send_one(self):
+        server = make_server(S.DEFAULTS, 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def send(text):
+            url = f"http://127.0.0.1:{server.server_port}/import"
+            with urllib.request.urlopen(urllib.request.Request(url, json.dumps({"map": text}).encode(), {"Content-Type": "application/json"})) as r:
+                return json.load(r)
+        self.assertEqual(len(send(cross())["design"]["roads"]), 4)
+        self.assertIn("isn't an OpenStreetMap file", send("hello")["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -174,6 +174,24 @@ start from under "Load a saved design".
   intersection to the next; no road can pass over a roundabout; no medians, added left-turn lanes or banned left turns in a design; and an
   off-ramp has no separate slowing lane before it.
 
+#### Bringing in a real map
+
+On [openstreetmap.org](https://www.openstreetmap.org), find a small area (10 to 20 intersections is a good size), press **Export**, and save the
+file. Then, in the design editor, press **Pick a map file** under "Bring in a real map". The roads come in as a design like any other, to change and save.
+
+- What comes in: each road's shape, name, lanes, speed limit and one-way direction; roundabouts; traffic lights and stop signs; and which road
+  is on top where two cross.
+- What the map leaves out is guessed from the type of road, and says "(a guess)" when you click it. An orange ? marks an intersection whose
+  lights or stop signs are a guess. Changing a setting clears its mark.
+- Maps have no traffic counts. Every "vehicles an hour" at a map edge is a guess, and light timing is the simulator's own.
+- Left out: ramps and separate turning lanes, driveways and parking lots, dead ends under 300 ft, and loops back to the same intersection.
+  A highway comes in as two one-way roads.
+- Changed to fit: a road keeps one number of lanes and one speed limit between intersections (whichever covers most of it); roads that meet at
+  under 30 degrees are swung apart; and a road that leaves the map right after an intersection is lengthened, up to 500 ft.
+- Anything that can't run as it is, such as intersections too close together, is listed to fix in the editor. Divided roads often need
+  this: each side comes in as its own road, with an intersection on each.
+- A design can have up to 200 pieces and 400 roads. For more than that, pick a smaller area or "Bigger roads only".
+
 #### Kinds of road
 
 Each road in a `roadnet.json` can have a `kind`: `highway`, `ramp` or `street` (the default). Drivers go by the kind of road

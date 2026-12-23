@@ -14,6 +14,7 @@ from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import design as designs
+from . import osm
 from . import settings as S
 from .engine import REACTION, RECENT, SLOWER, STOPPED, Engine, Vehicle
 from .generator import grid
@@ -503,6 +504,15 @@ def save(req):
     return {"ok": ok, "name": (designs.filename(req["design"]["name"]) or "")[:-5], "designs": designs.saved()}
 
 
+def bring_in(req):
+    """A design made from the map file the page sent."""
+    try:
+        d, say = osm.read(req["map"], req["bigger"])
+    except osm.MapError as e:
+        return {"error": str(e)}
+    return {"design": d, "say": say}
+
+
 def make_server(cfg, port):
     sim = Simulation(cfg)
     sliders = [{"id": f"{sec}.{key}", "label": label, "min": lo, "max": hi, "step": step, "unit": unit,
@@ -537,17 +547,17 @@ def make_server(cfg, port):
         def do_POST(self):
             if not self.local():
                 return
-            action = {"/start": sim.start, "/step": sim.step, "/check": check, "/save": save,
+            action = {"/start": sim.start, "/step": sim.step, "/check": check, "/save": save, "/import": bring_in,
                       "/designs": lambda req: {"designs": designs.saved()}}.get(self.path)
             try:
                 size = int(self.headers.get("Content-Length") or 0)
-                if not action or size > (10_000 if self.path == "/step" else 200_000) or self.headers.get("Content-Type") != "application/json":
+                if not action or size > {"/step": 10_000, "/import": 2 * osm.BIG}.get(self.path, 1_000_000) or self.headers.get("Content-Type") != "application/json":
                     return self.reply(b"{}", 400)
                 req = json.loads(self.rfile.read(size))
                 design = designs.clean(req["design"]) if req.get("design") is not None or self.path in ("/check", "/save") else None
                 values = req.get("values", {})
                 values = {k: float(v) for k, v in values.items()}
-                req = {"design": design, "sid": req.get("sid"), "turns": [int(n) for n in req.get("turns", [])], "n": int(req.get("n", 1)), "values": values,
+                req = {"design": design, "map": str(req.get("map", "")), "bigger": bool(req.get("bigger")), "sid": req.get("sid"), "turns": [int(n) for n in req.get("turns", [])], "n": int(req.get("n", 1)), "values": values,
                        "stops": {int(n): int(k) for n, k in req.get("stops", {}).items()},
                        "bans": {int(n): int(k) for n, k in req.get("bans", {}).items()},
                        "dials": {int(n): [float(x) for x in d] for n, d in req.get("dials", {}).items()},
