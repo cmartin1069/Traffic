@@ -347,7 +347,7 @@ class Engine:
             on = [u.speed for l in road.lanes for u in self._occ.get(l, ())]
             if len(on) > 2:
                 speed = min(speed, max(1.5, sum(on) / len(on)))
-        return road.length / speed
+        return road.length / speed + sum((b - a) * max(0.0, 1 / top - 1 / speed) for a, b, top in road.slows)
 
     def _hop(self, a, b):
         """Seconds it takes to get from the start of the road with id a to the start of road b, judging by the lines now."""
@@ -828,6 +828,8 @@ class Engine:
             if not inter.is_green(rl) and not self._slow_to_see_yellow(v, rl, dist):
                 return self._right_on_red(v, link, dist)
             return not any(self._occ.get(ll) for left in rl.crossed_by for ll in left.lane_links)  # let it finish its turn
+        if self._brushing(v, rl):
+            return False
         across = self._across(rl)
         # where a closure leaves one lane for every direction, left turns needn't stop first on the main green
         shared = link.start.moves and len(link.start.moves) > 1
@@ -841,10 +843,20 @@ class Engine:
         return not across or not any(
             self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
 
+    def _brushing(self, v, left):
+        """Must v let someone turning left from the other side go first, as there's no room to pass each other?"""
+        for ll in (ll for o in left.brush for ll in o.lane_links):
+            first = (self._occ.get(ll.start) or [None])[-1]
+            if self._occ.get(ll) or first and first.num < v.num and first.plan and first.plan[0] is ll and first.d.length - first.pos < 15:
+                return True
+        return False
+
     @staticmethod
     def _conflict(a, b):
         """Do movements a and b (road links at one intersection) cross or join? A right turn only meets what turns into
         the same road; from opposite sides, two going straight or two turning left pass each other."""
+        if a.clash is not None:
+            return b in a.clash
         if a.start_road is b.start_road:
             return False
         if a.end_road is b.end_road:
@@ -863,7 +875,7 @@ class Engine:
         stops = inter.stop == "all" or rl.start_road.axis == inter.stop
         clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop
         if not stops:
-            return rl.type != "turn_left" or not any(self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+            return rl.type != "turn_left" or not self._brushing(v, rl) and not any(self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
         if not self._stopped(v, link, dist):
             return False
         if v.stop_since is None:
@@ -1012,6 +1024,8 @@ class Engine:
         """May v turn right on red now? It must stop at the line first, then wait until it's clear."""
         if not self.right_on_red or link.road_link.type != "turn_right" or not self._stopped(v, link, dist):
             return False
+        if link.road_link.clash and any(o.end_road is not link.end.road for o in link.road_link.clash):
+            return False  # it's not the first road on the right, so there's traffic to cut across
         return not any(self._coming(other) for lane in link.end.road.lanes for other in lane.in_links
                        if other.road_link.type == "go_straight"  # left turns matter only in a lane v would cross or enter
                        or other.road_link is not link.road_link and lane.index >= link.end.index)
@@ -1045,6 +1059,13 @@ class Engine:
         if v.speed_cap is not None:
             v0 = min(v0, v.speed_cap)
         dist = v.d.length - v.pos
+        far = -v.pos
+        for d in (v.d, *v.plan):  # slow down for bends
+            if not d.is_link:
+                for a, b, top in d.slows:
+                    if far + b > 0:
+                        v0 = min(v0, math.sqrt(top ** 2 + p["usualNegAcc"] * max(far + a - 0.5 * s, 0.0)))  # (easing off in good time)
+            far += d.length
         for nd in v.plan:  # slow down ahead of turns, and gently, from farther back, to look for a gap coming up to a roundabout
             if nd.is_link and nd.road_link.give_way:
                 v0 = min(v0, math.sqrt(min(nd.max_speed, LOOKING) ** 2 + 2 * EASE_IN * p["usualNegAcc"] * max(dist, 0.0)))

@@ -142,14 +142,20 @@ Pick **Your own design** in the Roads menu to build roads from pieces, then pres
 start from under "Load a saved design".
 
 - Click a piece, then the map, to place it: an intersection, a roundabout, a bridge, a ramp pair (an off-ramp for one direction and an
-  on-ramp for the other), a single off-ramp or on-ramp, or a map edge. Pieces line up to a 100 ft grid.
+  on-ramp for the other), a single off-ramp or on-ramp, or a map edge. Pieces line up to a 100 ft grid, a 10 ft one, or none: your choice.
 - Drag from one colored dot to another to join them with a road. Let go on empty map to end the road at a new map edge.
   Roads curve to fit. Drag a piece to move it and its roads come along.
 - Roads that cross get a bridge by themselves. Click the bridge, or either road, to say which is on top or to make it an
-  intersection or a roundabout instead. An intersection moves to the nearest grid point, and the roads bend to meet it squarely. A bridge
+  intersection or a roundabout instead. An intersection goes right where they cross, at the angle they cross. A bridge
   needs roads that cross at 30 degrees or more, with some room before the next intersection.
 - Click a piece or road to change it: lights or stop signs, lanes, speed limit, merge lane, which road is on top. R turns
   a ramp piece, Delete removes, Ctrl+Z undoes. Changing a road's lanes changes them all along it, past ramps and bridges.
+- Two to six roads can meet at an intersection, at any angle of 30 degrees or more. Click it, then drag its white squares to swing its
+  roads round, or press "Straighten its roads" to point each one at where it goes. The sharper the angle and the wider the roads, the
+  bigger it gets; past a point the page says they won't fit. Roads that carry straight on into each other share a green light; one
+  with nothing across from it gets a green of its own. With stop signs on one street only, "East-west" is the street nearest to that.
+- To bend a road, click it, then pull it anywhere along its length. Drag a bend to move it; double-click one to take it out.
+- A road can be one-way ("Traffic goes"), and "Turn it round" reverses it. Ramp pieces need a two-way highway through them.
 - A roundabout has eight dots, so two to eight roads can join it, ramps included. Set how far across it is (120 to 400 ft) and
   one or two lanes round it. The page says if it's too small for its roads. "Make it a roundabout" swaps an intersection for one,
   roads and all, to compare the two. With two lanes, the outside one must leave at the next road, as in the US; where that road
@@ -161,8 +167,8 @@ start from under "Load a saved design".
 - Drivers take the way that looks fastest when they set off, going by speed limits, bends, turns, slow traffic, and the lines at
   lights and stop signs. Each one's guess is up to 20% off. They think again at every new road, and switch if another way looks
   at least 20 seconds quicker. (On the city grid they start out on the shortest way, and think again only on the way to a light.)
-- Drivers slow down for bends too tight for the speed limit. A road's tightest bend sets the pace for its whole length.
-- Shortcuts for now: intersections are square to the map (east-west and north-south); a road keeps the same lanes from one
+- Drivers slow down for bends too tight for the speed limit, then speed up again.
+- Shortcuts for now: a road keeps the same lanes from one
   intersection to the next; no road can pass over a roundabout; no medians, added left-turn lanes or banned left turns in a design; and an
   off-ramp has no separate slowing lane before it.
 

@@ -5,6 +5,7 @@ from .geometry import Polyline, bezier, offset, trim, widened
 
 TAPER = 20.0  # m; how gradually a road widens for a left-turn lane
 UTURN_SPEED = 4.5  # m/s (10 mph) round a U-turn
+BRUSH = 3.0  # m; vehicles whose middles pass closer than this would touch
 TURN_SPEED = 8.33  # m/s (~19 mph) cap on turning movements
 
 
@@ -82,6 +83,8 @@ class RoadLink:
         self.lane_links = []
         self.oncoming = []  # for a left turn: the movements coming the other way that it crosses
         self.crossed_by = []  # for those: the left turn
+        self.clash = None  # the movements it crosses or joins, where they're listed (a design's); None: go by the roads' directions
+        self.brush = []  # of those, left turns from the other side that only pass too close to it
         self.give_way = []  # the movements it yields to, joining the same road (entering a roundabout: those going round)
 
 
@@ -137,6 +140,8 @@ class RoadNet:
             pts = [(p["x"], p["y"]) for p in d["points"]]
             road = Road(d["id"], s, e, pts)
             road.axis = int(abs(pts[-1][1] - pts[-2][1]) > abs(pts[-1][0] - pts[-2][0]))  # 0 east-west, 1 north-south, where it ends
+            road.axis = d.get("axis", road.axis)  # (at an intersection that isn't square: which of its streets this is)
+            road.slows = [tuple(x) for x in d.get("slows", [])]  # bends to slow for: (from, to, metres along the road's line; m/s)
             road.bend = d.get("bendSpeed", math.inf)  # m/s; the most its tightest bend allows
             road.kind = d.get("kind", "street")  # how people drive on it: "highway", "ramp" or "street" (see Road)
             road.limit = d.get("speedLimit")  # m/s; its own speed limit (None: the one for the whole layout)
@@ -155,6 +160,9 @@ class RoadNet:
                         lane_pts = widened(trim(pts, s.width, e.width), acc + w / 2, *wide, TAPER, w / 2)
                     acc += w
                 lane = Lane(road, i, lane_pts, w, ld.get("maxSpeed", 16.67))
+                along = Polyline(pts).length - s.width - e.width if road.slows else 1.0
+                f = lane.length / max(along, 1.0)
+                lane.slows = [(max(0.0, (a - s.width) * f), (b - s.width) * f, top) for a, b, top in road.slows if b > s.width and (a - s.width) * f < lane.length]
                 lane.pocket = ld.get("pocket", 0.0)
                 lane.taper = ld.get("taper", 0.0)  # a merge lane narrowing to nothing over this far at its end
                 lane.blocks = lane.own_blocks()
@@ -188,5 +196,16 @@ class RoadNet:
                     rl.oncoming = [o for o in inter.road_links if o.start_road in other and o.type != "turn_left"]
                     for o in rl.oncoming:
                         o.crossed_by.append(rl)
+            for rl, rd in zip(inter.road_links, d.get("roadLinks", [])):
+                if "clash" in rd:
+                    rl.clash = [inter.road_links[k] for k in rd["clash"]]
+                    rl.crossed_by = [o for o, od in zip(inter.road_links, d["roadLinks"]) if rl.index in od["oncoming"]]
+                    rl.oncoming = [inter.road_links[k] for k in rd["oncoming"]]
+            lefts = [rl for rl in inter.road_links if rl.clash is not None and rl.type == "turn_left"]
+            for a in lefts:  # where roads meet at a slant, left turns from opposite sides may come too close to pass each other
+                a.brush = [b for b in lefts if b.start_road is not a.start_road and b not in a.clash and any(
+                    math.dist(p, q) < BRUSH for l in a.lane_links for m in b.lane_links for p in l.poly.pts for q in m.poly.pts)]
+            for a in lefts:
+                a.clash += a.brush
         for lane in self.lanes:
             lane.refresh()

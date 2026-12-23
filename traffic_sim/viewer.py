@@ -42,7 +42,9 @@ function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
   ctx.lineCap='butt';ctx.lineJoin='round';
   ctx.fillStyle='#2a2f37';
-  for(const p of streets()?D.intersections:[]){const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)}
+  if(streets())D.intersections.forEach((p,n)=>{const c=D.corners&&D.corners[n];
+    if(c){ctx.beginPath();for(const [x,y] of c)ctx.lineTo(X(x),Y(y));ctx.fill();return}
+    const s=p[2]*scale;ctx.fillRect(X(p[0])-s,Y(p[1])-s,2*s,2*s)});
   for(const [x,y,l,axis,w] of D.openings||[]){const a=(axis?w:l)*scale,b=(axis?l:w)*scale;ctx.fillRect(X(x)-a,Y(y)-b,2*a,2*b)}  // gaps in a median
   for(const l of D.lanes){ctx.strokeStyle='#2a2f37';ctx.lineWidth=l[0]*scale;path(l,1);ctx.stroke()}
   for(const t of D.tapers||[]){ctx.beginPath();ctx.moveTo(X(t[0]),Y(t[1]));ctx.lineTo(X(t[2]),Y(t[3]));ctx.lineTo(X(t[4]),Y(t[5]));ctx.fill()}  // merge lanes narrowing off

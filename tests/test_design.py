@@ -38,6 +38,15 @@ def roundabout(ports="0246", lanes=2, ring=2, diameter=180, vph=200):
             "roads": [road(f"r{k}", f"c.{k}", f"e{k}.0", lanes=n) for k, n in zip(ports, lanes)]}
 
 
+def star(arms, lanes=2, control="lights", vph=200, oneway=()):
+    """An intersection with roads at these angles. oneway: {which road: "in" or "out"}."""
+    out = [(round(2000 * math.cos(math.radians(a))), round(2000 * math.sin(math.radians(a)))) for a in arms]
+    ends = [(f"c.{k}", f"e{k}.0") for k in range(len(arms))]
+    return {"name": "x", "pieces": [piece("c", "cross", 0, 0, control=control, arms=list(arms))] + [
+        piece(f"e{k}", "edge", x, y, vph=vph) for k, (x, y) in enumerate(out)],
+        "roads": [road(f"r{k}", *(e[::-1] if k in oneway and oneway[k] == "in" else e), lanes=lanes, oneway=k in oneway) for k, e in enumerate(ends)]}
+
+
 def engine(d, **values):
     net, problems, _ = D.build(D.clean(d))
     assert net, problems
@@ -167,7 +176,71 @@ class Driving(unittest.TestCase):
                             end[1] = str(2 * int(end[1]))
         self.assertEqual(problems(d), "")
         went = set(self.drive(engine(d), 1500).values())
-        self.assertGreaterEqual(went, set(self.drive(engine(example()), 1500).values()))
+        self.assertGreaterEqual(went, {(a, b) for a in ("p1", "p2", "p3", "p4") for b in ("p1", "p2", "p3", "p4") if a != b})
+
+    def test_intersections_at_any_angle(self):
+        for arms in ((0, 45, 180, 225), (20, 110, 200, 290), (90, 210, 330), (0, 130, 180), (0, 60, 135, 180, 270), (0, 60, 120, 180, 240, 300), (0, 120)):
+            for control in ("lights", "all", "ns", "ew"):
+                with self.subTest(arms=arms, control=control):
+                    e = engine(star(arms, 2, control))
+                    self.assertEqual(len(set(self.drive(e, 1800).values())), len(arms) * (len(arms) - 1))  # from every road to every other
+                    self.assertEqual(sum(map(len, e.pending.values())), 0)
+
+    def test_green_lights_never_let_crossing_traffic_go_together(self):
+        for arms in ((0, 90, 180, 270), (0, 45, 180, 225), (90, 210, 330), (0, 60, 135, 180, 270), (0, 60, 120, 180, 240, 300)):
+            for lanes in (1, 2, 3):
+                net = engine(star(arms, lanes)).net
+                inter = net.intersections["c"]
+                self.assertEqual({k for _, ok in inter.phases for k in ok}, set(range(len(inter.road_links))))  # everyone gets a green
+                for _, ok in inter.phases:
+                    for k in ok:
+                        rl = inter.road_links[k]
+                        for o in rl.clash:
+                            if o.index in ok:  # only a left turn, which waits for a gap
+                                self.assertTrue(o in rl.oncoming + rl.brush or rl in o.oncoming, (arms, lanes, rl.start_road.id, o.start_road.id))
+
+    def test_one_way_streets(self):
+        for control in ("lights", "all", "ns"):
+            with self.subTest(control=control):
+                # east-west runs west to east only
+                went = set(self.drive(engine(star((0, 90, 180, 270), 2, control, oneway={0: "out", 2: "in"})), 1500).values())
+                self.assertEqual(went, {("e2", "e0"), ("e2", "e1"), ("e2", "e3"), ("e1", "e0"), ("e3", "e0"), ("e1", "e3"), ("e3", "e1")})
+        self.assertIn("no traffic can get to", problems(star((0, 180), oneway={0: "out", 1: "out"})))
+        self.assertIn("nowhere to go", problems(star((0, 90, 180), oneway={0: "in", 1: "in", 2: "in"})))
+
+    def test_one_way_streets_at_bridges_and_roundabouts(self):
+        d = {"pieces": [piece("b", "bridge", 0, 0), *(piece(f"e{k}", "edge", *xy) for k, xy in enumerate(((2000, 0), (0, 2000), (-2000, 0), (0, -2000))))],
+             "roads": [road("w", "e2.0", "b.2", oneway=True), road("e", "b.0", "e0.0", oneway=True), road("n", "e1.0", "b.1"), road("s", "b.3", "e3.0")]}
+        self.assertEqual(set(self.drive(engine(d), 400).values()), {("e2", "e0"), ("e1", "e3"), ("e3", "e1")})
+        d["roads"][1].update(a=["e0", "0"], b=["b", "0"])
+        self.assertIn("one-way the same way", problems(d))
+        d = roundabout()
+        d["roads"][0]["oneway"] = True  # (from the circle)
+        d["roads"][2].update(a=["e4", "0"], b=["c", "4"], oneway=True)
+        went = set(self.drive(engine(d), 1500).values())
+        self.assertEqual(went, {("e2", "e0"), ("e2", "e6"), ("e4", "e0"), ("e4", "e2"), ("e4", "e6"), ("e6", "e0"), ("e6", "e2")})
+
+    def test_a_winding_road(self):
+        for oneway in (False, True):
+            with self.subTest(oneway=oneway):
+                via = [[-1200, 500], [-500, -400], [200, 500], [900, -300]]
+                d = {"pieces": [piece("a", "edge", -2000, 0, vph=400), piece("b", "edge", 2000, 0, vph=400)], "roads": [road("w", "a.0", "b.0", via=via, mph=50, oneway=oneway)]}
+                net, bad, notes = D.build(D.clean(d))
+                self.assertEqual(bad, [])
+                pts = [(p["x"] / D.FT, p["y"] / D.FT) for p in net["roads"][0]["points"]]
+                for q in via:
+                    self.assertLess(D.from_line(q, pts), 15)
+                e, fast, over = engine(d), 0, []
+                for _ in range(400):
+                    e.next_step()
+                    for v in e.vehicles.values():
+                        for a, b, top in v.d.slows:
+                            if a < v.pos < b:
+                                over.append(v.speed - top)
+                        fast = max(fast, v.speed)
+                self.assertLess(sorted(over)[int(0.95 * len(over))], 1.5)
+                self.assertGreater(fast, 14.5 + 3)  # the tightest allows 14.5 m/s: slowing for the bends, not all the way along
+                self.assertGreater(sum(e.finished.values()), 20)
 
     def test_a_change_of_speed_limit_partway(self):
         d = example()
@@ -181,7 +254,8 @@ class Driving(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertLess(notes["bend"], 60)
         e = engine(d)
-        self.assertLess(max(l.max_speed for l in e.net.lanes if l.road.id == "d_bendf"), (notes["bend"] + 1) * S.MPH)
+        tops = [top for l in e.net.lanes if l.road.id == "d_bendf" for _, _, top in l.slows]
+        self.assertLess(abs(min(tops) / S.MPH - notes["bend"]), 1)
 
 
 class Checking(unittest.TestCase):
@@ -209,6 +283,17 @@ class Checking(unittest.TestCase):
         close = crossroads()
         close["pieces"][1]["x"] = 150
         self.assertIn("too short", problems(close))
+
+    def test_says_when_roads_meet_too_sharply(self):
+        self.assertIn("too sharply", problems(star((0, 20, 180))))
+        self.assertIn("can't meet this sharply", problems(star((0, 30, 180), lanes=4)))
+        self.assertEqual(problems(star((0, 30, 180), lanes=1)), "")
+        with self.assertRaises(ValueError):
+            D.clean(star((0, 40, 80, 120, 160, 200, 240)))
+        d = star((0, 90, 180))
+        d["roads"][0]["a"] = ["c", "3"]
+        with self.assertRaises(ValueError):
+            D.clean(d)
 
     def test_says_what_is_wrong_with_a_roundabout(self):
         self.assertEqual(problems(roundabout()), "")

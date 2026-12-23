@@ -289,7 +289,7 @@ class LiveEngine(Engine):
             if ll.road_link.intersection.opening and turns:
                 ll.max_speed = min(ll.max_speed, UTURN_SPEED)
         sg = cfg["signals"]
-        base = [sg["through_green_seconds"], sg["left_turn_green_seconds"]] * 2
+        base = [sg["through_green_seconds"], sg["left_turn_green_seconds"]] * 6  # (up to six streets, where they aren't square)
         self.left_timing = sg["left_turn_timing"]
         for n, inter in enumerate(self._shown()):  # numbered as on the map
             if not inter.phases:
@@ -306,7 +306,7 @@ class LiveEngine(Engine):
                             order.append(p)
                     inter.plan = [x for p in order for x in p]
                 inter.roles = [role for role, _ in inter.plan]
-            lights = [max(SHORTEST_LIGHT, b + extra) for b, extra in zip(base, self.dials.get(n, [0] * 4))]
+            lights = [max(SHORTEST_LIGHT, b + extra) for b, extra in zip(base, [*self.dials.get(n, []), *[0] * 12])]
             inter.phases = [(sg["yellow_seconds"] if role is None else lights[role], links) for role, links in inter.plan]
         if self.layout == 3:  # on the circle drivers are only human
             self.wobble, self.sluggish = cfg["circle"]["pedal_wobble_mph_per_sec"] * S.MPH, True
@@ -447,8 +447,20 @@ class Simulation:
             kinds = {v: k for k, v in STOP_KINDS.items()}
             shown = self.eng._shown()
             net["stops"] = {n: kinds[i.stop] for n, i in enumerate(shown) if i.stop is not None}
-            # which sides traffic comes in from: 0 east, 1 north, 2 west, 3 south
-            net["legs"] = [sorted({(designs.heading(*rl.start_road.points[-2:]) + 2) % 4 for rl in i.road_links}) for i in shown]
+            net["streets"] = []  # which way each street runs through each intersection, degrees counterclockwise from east (0-180)
+            net["signs"], net["corners"] = [], []  # where stop signs stand; the outlines of intersections that aren't square
+            for i in shown:
+                ins = {l.start_road for l in i.road_links}
+                runs = {road.axis: math.degrees(road.lanes[0].poly.at(1e9)[2]) % 180 for road in sorted(ins, key=lambda r: r.id)}
+                net["streets"].append([round(runs.get(g, 0)) % 180 for g in range(6)])
+                for road in ins:
+                    if i.stop == "all" or i.stop == road.axis:
+                        x, y, a = road.lanes[-1].poly.at(road.lanes[-1].length)
+                        net["signs"].append([round(x + 3 * math.sin(a), 1), round(y - 3 * math.cos(a), 1)])
+                edges = [(lane.poly.at(s), side * lane.width / 2) for road, s in [*((r, 1e9) for r in ins), *((r, 0) for r in {l.end_road for l in i.road_links})]
+                         for lane in road.lanes for side in (-1, 1)]
+                net["corners"].append(None if self.eng.design["square"][i.id] else
+                                      [[round(c, 2) for c in q] for q in designs.hull([(x + d * math.sin(a), y - d * math.cos(a)) for (x, y, a), d in edges])])
             net["bridges"] = self.eng.design["bridges"]
         net["lane_road"] = [[roads.setdefault(l.road.id, len(roads)), l.place, sum(not x.pocket for x in l.road.lanes)]
                             for l in self.eng.net.lanes]
@@ -538,7 +550,7 @@ def make_server(cfg, port):
                        "dials": {int(n): [float(x) for x in d] for n, d in req.get("dials", {}).items()},
                        "barriers": [(int(i), start if start is None else float(start)) for i, start in req.get("barriers", [])]}
                 if not (all(start is None or math.isfinite(start) for _, start in req["barriers"])
-                        and all(len(d) == 4 and all(abs(x) <= 100 for x in d) for d in req["dials"].values())):
+                        and all(len(d) in range(4, 13) and all(abs(x) <= 100 for x in d) for d in req["dials"].values())):
                     return self.reply(b"{}", 400)
             except (ValueError, TypeError, AttributeError, OverflowError, LookupError):
                 return self.reply(b"{}", 400)
@@ -742,19 +754,20 @@ function laneName(n){const [,k,of]=D.lane_road[n],l=D.lanes[n],e=l.length,dx=l[e
 // --- dials by each intersection: seconds more or less than the sliders for [E-W green, E-W arrow, N-S green, N-S arrow]
 const MOST=60,LEAST=__SHORTEST__;
 const base=k=>+SL.find(s=>s.id===(k%2?'signals.left_turn_green_seconds':'signals.through_green_seconds')).input.value;
-const dial=(n,k)=>(dials[n]||[0,0,0,0])[k];
+const dial=(n,k)=>(dials[n]||[])[k]||0;
 function turnDial({n,k},v){
-  const d=[...(dials[n]||[0,0,0,0])];d[k]=Math.round(Math.max(LEAST-base(k),Math.min(MOST,v)));
+  const d=Array.from({length:Math.max(4,k+1,(dials[n]||[]).length)},(_,j)=>dial(n,j));d[k]=Math.round(Math.max(LEAST-base(k),Math.min(MOST,v)));
   dials={...dials,[n]:d};if(d.every(x=>!x))delete dials[n];recount()}
 function dialSpots(){  // [{n: intersection, k: which dial, x, y: where on the screen}], or none if there's no room to draw them
   const I=D.intersections,far=scale<3.5,out=[];
   if(ed.on||!streets()||!D.lane_road||I.some((a,i)=>I.some((b,j)=>j<i&&Math.hypot(a[0]-b[0],a[1]-b[1])*scale<150)))return out;
-  I.forEach((p,n)=>{for(let k=0;k<4;k++)if(D.roles[n].includes(k))  // no such light (no arrow, or a stop sign): no dial
+  I.forEach((p,n)=>{for(let k=0;k<12;k++)if(D.roles[n].includes(k))  // no such light (no arrow, or a stop sign): no dial
     out.push({n,k,x:X(p[0]+p[2])+30+26*(k%2),y:Y(p[1]-p[2])+(far?54:30)+26*(k>>1)})});
   return out}
 const dialAt=(px,py)=>dialSpots().find(d=>Math.hypot(px-d.x,py-d.y)<13);
+const runs=d=>D.streets?D.streets[d.n][d.k>>1]:d.k<2?0:90;  // which way the dial's street runs, degrees from east
 function dialTip(d){const b=base(d.k),v=dial(d.n,d.k),now=Math.max(LEAST,b+v);
-  return `${d.k<2?'East-west':'North-south'} ${d.k%2?'left arrow':'green light'}: ${now} sec (${v<0?'−':'+'}${Math.abs(v)}). Scroll or drag up/down. Double-click: 0`}
+  return `${['East-west','Northeast-southwest','North-south','Northwest-southeast'][Math.round(runs(d)/45)%4]} ${d.k%2?'left arrow':'green light'}: ${now} sec (${v<0?'−':'+'}${Math.abs(v)}). Scroll or drag up/down. Double-click: 0`}
 function drawDials(){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineCap='butt';
   for(const d of dialSpots()){
@@ -763,17 +776,18 @@ function drawDials(){
     if(v){ctx.beginPath();ctx.arc(d.x,d.y,11,top,top+v/MOST*Math.PI*1.9,v<0);ctx.lineWidth=3;ctx.strokeStyle=v>0?'#3dd68c':'#ffd60a';ctx.stroke()}
     ctx.font='600 10px system-ui,sans-serif';ctx.fillStyle=v?'#fff':'#8b919c';ctx.fillText(v>0?'+'+v:v,d.x,d.y);
     ctx.fillStyle='#a3a9b4';ctx.font='13px system-ui,sans-serif';
-    if(!(d.k%2))ctx.fillText(d.k?'↕':'↔',d.x-21,d.y);
+    if(!(d.k%2)){ctx.save();ctx.translate(d.x-21,d.y);ctx.rotate(-runs(d)*Math.PI/180);ctx.fillText('↔',0,0);ctx.restore()}
     if(d.k<2){ctx.fillStyle='#3dd68c';ctx.font='11px system-ui,sans-serif';ctx.fillText(d.k?'↰':'●',d.x,d.y-19)}}
   ctx.textBaseline='alphabetic'}
 function drawSigns(){  // stop signs at the right-hand corner of each approach that stops; banned left turns in red
   if(!streets())return;const I=D.intersections,r=Math.max(4,1.3*scale);
   ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const [n,k] of Object.entries(D.stops||{})){const p=I[n],w=p[2];
-    for(const [dx,dy,axis,leg] of [[1,-1,1,3],[-1,1,1,1],[-1,-1,0,2],[1,1,0,0]])if((!D.legs||D.legs[n].includes(leg))&&(k==1||k==2&&axis==1||k==3&&axis==0)){
-      const x=X(p[0]+dx*w),y=Y(p[1]+dy*w);ctx.beginPath();
-      for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}
-      ctx.closePath();ctx.fillStyle='#e5484d';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke()}}
+  const at=D.signs?[...D.signs]:[];
+  if(!D.signs)for(const [n,k] of Object.entries(D.stops||{})){const p=I[n],w=p[2];
+    for(const [dx,dy,axis] of [[1,-1,1],[-1,1,1],[-1,-1,0],[1,1,0]])if(k==1||k==2&&axis==1||k==3&&axis==0)at.push([p[0]+dx*w,p[1]+dy*w])}
+  for(const q of at){const x=X(q[0]),y=Y(q[1]);ctx.beginPath();
+    for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}
+    ctx.closePath();ctx.fillStyle='#e5484d';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke()}
   ctx.font='600 11px system-ui,sans-serif';ctx.fillStyle='#ff6b6b';
   for(const [n,k] of Object.entries(D.bans||{})){const p=I[n];ctx.fillText(['','no left ↔','no left ↕','no left'][k],X(p[0]),Y(p[1])-p[2]*scale-10)}
   ctx.textBaseline='alphabetic'}
