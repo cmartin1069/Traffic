@@ -199,6 +199,26 @@ class Driving(unittest.TestCase):
                             if o.index in ok:  # only a left turn, which waits for a gap
                                 self.assertTrue(o in rl.oncoming + rl.brush or rl in o.oncoming, (arms, lanes, rl.start_road.id, o.start_road.id))
 
+    def test_left_turns_finish_on_the_yellow(self):
+        for arms in ((0, 90, 180), (0, 45, 180, 225)):  # one lane, with too much oncoming traffic to find a gap in
+            with self.subTest(arms=arms):
+                e = engine(star(arms, 1, "lights", 1000))
+                lefts, late, seen = {rl for rl in e.net.intersections["c"].road_links if rl.oncoming}, 0, set()
+                for _ in range(1500):
+                    before = {v.id for v in e._out if v.out is v.d}
+                    e.next_step()
+                    for v in e.vehicles.values():
+                        if v.id in before and v.out is None and not v.d.road_link.intersection.is_green(v.d.road_link) if v.d.is_link else False:
+                            late += 1  # it waited in the middle, and went once the light changed
+                        if v.d.is_link and v.d.road_link in lefts and v.out is v.d:
+                            seen.add(v.id)
+                            self.assertLess(v.pos, e._wait_at(v.d) + 0.6)  # out of the oncoming traffic's way
+                    for q in e._occ.values():
+                        for a, b in zip(q, q[1:]):
+                            self.assertLess(a.pos, b.pos - b.length + 0.01)
+                self.assertGreater(late, 10)
+                self.assertGreater(len(seen), 15)
+
     def test_one_way_streets(self):
         for control in ("lights", "all", "ns"):
             with self.subTest(control=control):

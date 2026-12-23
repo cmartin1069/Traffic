@@ -1,5 +1,6 @@
 import http.client
 import json
+import math
 import random
 import threading
 import unittest
@@ -310,9 +311,16 @@ class LightTest(unittest.TestCase):
         self.assertEqual(crossing, [])
 
     def test_nobody_turns_left_against_oncoming_traffic_or_a_green_cross_street(self):
+        def body(v):  # points along the middle of it
+            spots = [v.pos - k * v.length / 4 for k in range(5)]
+            return [(v.d if s >= 0 else v.d.start).poly.at(s if s >= 0 else max(0, v.d.start.length + s))[:2] for s in spots]
+
+        def apart(u, v):
+            return min(math.dist(a, b) for a in body(u) for b in body(v))
+
         for lanes, demand in ((1, 200), (3, 450)):
             e = engine(**{"roads.lanes_per_direction": lanes, DEMAND: demand})
-            turns, late = set(), set()
+            turns, late, waited = set(), set(), set()
             for _ in range(1200):
                 e.next_step()
                 e._build_occ()
@@ -320,15 +328,29 @@ class LightTest(unittest.TestCase):
                     inter = rl.intersection
                     ours = {rl.start_road, *(o.start_road for o in rl.oncoming)}
                     for v in (v for ll in rl.lane_links for v in e._occ.get(ll, ())):
-                        if v not in turns:
-                            turns.add(v)
-                            self.assertFalse(any(inter.is_green(o) for o in inter.road_links if o.start_road not in ours))
-                        if any(inter.is_green(o) for o in inter.road_links if o.start_road not in ours):
-                            late.add(v)
+                        if v.out is v.d:  # pulled out to wait for a gap, clear of the oncoming traffic's path
+                            self.assertLess(v.pos, e._wait_at(v.d) + 0.5)
+                            waited.add(v)
+                            continue
+                        cross = [o for o in inter.road_links if o.start_road not in ours]
+                        if v not in waited:  # (a driver caught waiting when the light changed still has to get out of there)
+                            if v not in turns:
+                                self.assertFalse(any(inter.is_green(o) for o in cross))
+                            if any(inter.is_green(o) for o in cross):
+                                late.add(v)
+                        turns.add(v)
                         if e._across(rl):
-                            self.assertFalse([u for o in rl.oncoming for ll in o.lane_links for u in e._occ.get(ll, ())])
+                            coming = [u for o in rl.oncoming for ll in o.lane_links for u in e._occ.get(ll, ())]
+                            if lanes > 1:
+                                self.assertFalse(coming)
+                            # (with one lane, a car that was stuck may set off as v gets out of its way)
+                            self.assertTrue(all(apart(u, v) > 10 for u in coming))
+                        if v in waited:  # cross traffic lets it finish
+                            self.assertTrue(all(apart(u, v) > 3 for o in cross for ll in o.lane_links
+                                                for u in e._occ.get(ll, ()) if u.out is not ll))
             self.assertGreater(len(turns), 200)
             self.assertLess(len(late), len(turns) / 50)  # still finishing the turn
+            self.assertEqual(bool(waited), lanes == 1)  # nobody pulls out to wait where there's an arrow
 
     def test_a_line_starts_up_promptly_on_green(self):
         truck = S.vehicle_params(S.DEFAULTS["trucks"], "truck")
@@ -403,16 +425,18 @@ class LightTest(unittest.TestCase):
         flow = lambda r, t1, every: {"vehicle": CAR, "route": r, "interval": every, "startTime": 0, "endTime": t1}
         left, oncoming = ["road_0_1_0", "road_1_1_1"], ["road_2_1_2", "road_1_1_2"]
 
-        def entered(flows):
+        def crossed(flows):
             e = Engine(roadnet=grid(1, 1, lanes=1), flows=flows, rl_traffic_light=True, record=False)
             e.set_tl_phase("intersection_1_1", 0)  # held green both ways
             me = next(iter(e.vehicles.values()))
-            while not me.d.is_link and e.time < 300:
+            while (not me.d.is_link or me.pos < e._wait_at(me.d) + 1) and e.time < 300:  # (it may pull out and wait)
                 e.next_step()
             return e.time
 
-        self.assertLess(entered([flow(left, 0, 1)]), 40)
-        self.assertGreater(entered([flow(left, 0, 1), flow(oncoming, 80, 3)]), 80)
+        self.assertLess(crossed([flow(left, 0, 1)]), 40)
+        when = crossed([flow(left, 0, 1), flow(oncoming, 80, 3)])
+        self.assertGreater(when, 80)
+        self.assertLess(when, 300)
 
     def test_no_lane_changes_in_an_intersection(self):
         for n in (2, 3, 4):
@@ -507,6 +531,18 @@ class CountTest(unittest.TestCase):
             self.assertAlmostEqual(greens, secs / 15, delta=0.3)  # the arrow lasts 15 seconds
         self.assertGreater(needed[0], 1)  # 8 cars don't make it through one arrow
         self.assertGreater(needed[1], needed[0])  # and trucks take longer
+
+    def test_changing_the_roads_while_someone_waits_to_turn_left(self):
+        e = LiveEngine(with_sliders(S.DEFAULTS, {"roads.lanes_per_direction": 1, "traffic.vehicles_per_hour_per_entry": 500}), seed=3)
+        changed = 0
+        for k in range(900):
+            e.next_step()
+            if any(v.out is v.d for v in e._out) and k % 7 == 0:
+                changed += 1
+                e.widen([changed % 9] if changed % 2 else [], {}, {changed % 9: 1 + changed % 3} if changed % 3 else {})
+                self.assertTrue(all(v.d.is_link and v.id in e.vehicles for v in e._out))
+        self.assertGreater(changed, 20)
+        self.assertGreater(sum(e.finished.values()), 150)
 
     def test_dials_change_one_intersections_lights(self):
         e = engine(**{"roads.lanes_per_direction": 2})

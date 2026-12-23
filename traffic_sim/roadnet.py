@@ -73,6 +73,7 @@ class LaneLink(Drivable):
         speed = min(start.max_speed, turn_speed) if turn else min(start.max_speed, end.max_speed)
         super().__init__(f"{start.id}->{end.id}", pts, speed)
         self.road_link, self.start, self.end = road_link, start, end
+        self.wait_at = None  # for a left turn: how far in to wait for a gap (worked out by Engine._wait_at)
         self.extra = False  # only for use while another lane is closed (see Engine.set_barriers)
 
 

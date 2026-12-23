@@ -232,13 +232,16 @@ class LiveEngine(Engine):
                 s = k + 1 if v.d and moved(v.d).is_link else k  # mid-turn, it's already headed into the next road
                 v.route = v.route[:s] + self._route_to(v.route[s], v.route[-1])
                 v.side = {}
-            v.plan, v.gave, v.stopped_for = [], None, None
+            waiting = v.out is not None and v.out is v.d  # in the middle, to turn left
+            v.plan, v.gave, v.stopped_for, v.out = [], None, None, None
             if v.d:
                 d = moved(v.d)
                 v.pos = min(v.pos * d.length / v.d.length, d.length - 0.01)
                 v.queued = d if v.queued is v.d else None
                 v.d = d
                 v.plan = [d.end] if d.is_link else self._plan(v)
+                v.out = d if waiting and d.is_link else None
+        self._out = {v for v in self._out if v.d.is_link}
         self.crossings = deque((t, inters[i.id]) for t, i in self.crossings)
         self.stopped = deque(Counter({inters[i.id]: n for i, n in c.items()}) for c in self.stopped)
         self._giving = {}

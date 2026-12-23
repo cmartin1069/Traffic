@@ -52,6 +52,8 @@ GAP_AFTER = 1.0  # s; ...and goes only if the next one gets there at least this 
 SPARE = 15.0  # m; and only if the circle would still have this much room to move, or everyone on it could end up stuck
 LOOKING = 4.5  # m/s (10 mph); drivers come up to the yield line no faster than this, looking for a gap...
 EASE_IN = 0.2  # ...slowing down for it at this share of their normal braking, from well back
+# left turns that share the main green
+SIDE_BY_SIDE = 2.6  # m; a driver waiting in the intersection to turn left stays this far from the oncoming traffic's path
 # stop signs
 PAST = 0.5  # a driver at a stop sign goes once anyone crossing its way is this far through the intersection
 
@@ -80,6 +82,7 @@ class Vehicle:
         self.queued = None  # lane v has had to stop on: it's in that lane's line until it leaves the lane
         self.slower = SLOWER  # on a highway: how far below the speed it wants it'll be held before it pulls out to pass
         self.last_acc = None  # what it was doing a moment ago (for Engine.sluggish)
+        self.out = None  # link where v has pulled out, or is about to, to wait for a gap to turn left
         self.stop_since = None  # when it stopped at the stop sign it's waiting at
 
 
@@ -143,6 +146,7 @@ class Engine:
         self.right_lane = defaultdict(lambda: [0, 0])  # road id -> vehicles going straight [from the right lane, from any lane]
         for inter in self.net.intersections.values():
             inter.phase, inter.elapsed = 0, 0.0
+        self._out, self._behind = set(), set()  # who has pulled out into an intersection to turn left, and hasn't left it yet
         self.flows = []
         for i, f in enumerate(self.flow_data):
             self.flows.append(dict(f, _i=i, _n=0, _next=float(f.get("startTime", 0)),
@@ -762,14 +766,26 @@ class Engine:
         if i + 1 < len(lst):
             ld = lst[i + 1]
             return ld.pos - ld.length - v.pos, ld.speed
-        dist = v.d.length - v.pos
+        dist, pulling = v.d.length - v.pos, None
+        if v.out and v.out is v.d:  # waiting in the intersection to turn left
+            if not self._can_finish(v):
+                return max(0.0, self._wait_at(v.d) - v.pos) + v.p["minGap"], 0.0
+            v.out = None
+        elif not v.d.is_link:
+            pulling, v.out = v.out, None
         for k, nd in enumerate(v.plan):
             if k == 0 and nd.is_link and (
                     not self._may_go(v, nd, dist) or not v.d.road.keep and not self._room(nd.end, v)):  # (going round, just follow on)
                 # red light or blocked exit ("don't block the box"): stop at the line,
                 # unless too close to stop safely (dilemma zone)
+                if self._pull_out(v, nd, dist):
+                    v.out = nd
+                    return dist + self._wait_at(nd) + v.p["minGap"], 0.0
                 if v.speed ** 2 / (2 * v.p["maxNegAcc"]) <= dist + 0.5:
                     return dist, 0.0
+                if nd is pulling:  # on its way out when the light changed
+                    v.out = nd
+                    return dist + self._wait_at(nd) + v.p["minGap"], 0.0
             best = None
             occ = self._occ.get(nd)
             if occ:
@@ -782,6 +798,8 @@ class Engine:
                     if other is mine:
                         continue
                     for u in self._occ.get(other, ()):
+                        if u.out is other:
+                            continue  # it's waiting there to turn left, and will come in behind v
                         theirs = other.length - u.pos
                         if theirs < dist or (theirs == dist and u.num < v.num):
                             g = dist - theirs - u.length
@@ -822,13 +840,15 @@ class Engine:
         inter = rl.intersection
         if inter.stop is not None:
             return self._stop_sign(v, link, dist)
+        if self._out and self._in_the_way(rl):
+            return False
         if rl.give_way and not (self._gap(v, link, dist) and self._space_round(v, link)):
             return False
         if rl.type != "turn_left" or not inter.phases:
             if not inter.is_green(rl) and not self._slow_to_see_yellow(v, rl, dist):
                 return self._right_on_red(v, link, dist)
-            return not any(self._occ.get(ll) for left in rl.crossed_by for ll in left.lane_links)  # let it finish its turn
-        if self._brushing(v, rl):
+            return not any(u.out is not ll for left in rl.crossed_by for ll in left.lane_links for u in self._occ.get(ll, ()))  # let it finish its turn
+        if self._brushing(v, rl) or any(u.out is ll for ll in rl.lane_links for u in self._occ.get(ll, ())):  # (someone's out there waiting already)
             return False
         across = self._across(rl)
         # where a closure leaves one lane for every direction, left turns needn't stop first on the main green
@@ -842,6 +862,50 @@ class Engine:
         clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))  # s; to get across from a stop, which takes trucks longer
         return not across or not any(
             self._coming(ll, clear) for o in rl.oncoming for ll in o.lane_links)
+
+    def _wait_at(self, link):
+        """How far along link, a left turn, its driver can wait without being in the oncoming traffic's way."""
+        if link.wait_at is None:
+            theirs = [ll.poly.at(s)[:2] for o in link.road_link.oncoming for ll in o.lane_links for s in range(int(ll.length) + 1)]
+            s = 0.0
+            while s < link.length and all(math.dist(link.poly.at(s)[:2], q) > SIDE_BY_SIDE for q in theirs):
+                s += 0.5
+            link.wait_at = max(0.0, s - 0.5)
+        return link.wait_at
+
+    def _pull_out(self, v, link, dist):
+        """May v pull out into the intersection to wait there for a gap to turn left? Only on a green it shares with the oncoming
+        traffic, one at a time, and if it can still stop there."""
+        rl = link.road_link
+        return (rl.type == "turn_left" and rl.intersection.phases and rl.intersection.is_green(rl) and self._across(rl)
+                and self._wait_at(link) > 2 and not any(self._occ.get(ll) for ll in rl.lane_links)
+                and v.speed ** 2 / (2 * v.p["usualNegAcc"]) <= dist + self._wait_at(link)
+                and not self._in_the_way(rl) and not self._brushing(v, rl) and self._room(link.end, v))
+
+    def _can_finish(self, v):
+        """v has pulled out to turn left: is there a gap, or has the light changed and the oncoming traffic stopped?"""
+        rl = v.d.road_link
+        inter = rl.intersection
+        clear = max(CLEAR, math.sqrt(60 / v.p["usualPosAcc"]))
+        for o in rl.oncoming:
+            for ll in o.lane_links:
+                if self._coming(ll, clear):
+                    return False
+                if not inter.is_green(o):  # someone too close to stop, or who hasn't seen the yellow yet?
+                    u = (self._occ.get(ll.start) or [None])[-1]
+                    left = ll.start.length - u.pos if u else 0.0
+                    if u and u.plan and u.plan[0] is ll and u.speed > 1.0 and (
+                            u.speed ** 2 / (2 * u.p["maxNegAcc"]) > left - 1 or self._slow_to_see_yellow(u, o, left)):
+                        return False
+        if inter.is_green(rl):
+            return True
+        return not any(self._occ.get(ll) for o in inter.road_links if o not in rl.oncoming and self._conflict(rl, o) for ll in o.lane_links)
+
+    def _in_the_way(self, rl):
+        """Is someone who pulled out to turn left still in the intersection, across movement rl's path?"""
+        # (while they're waiting, the oncoming traffic can pass them, and so can anyone turning right on red)
+        return any(u.d.road_link.intersection is rl.intersection and u.d.road_link is not rl and self._conflict(rl, u.d.road_link)
+                   and not (u.out and (rl in u.d.road_link.oncoming or not rl.intersection.is_green(rl))) for u in self._out)
 
     def _brushing(self, v, left):
         """Must v let someone turning left from the other side go first, as there's no room to pass each other?"""
@@ -1007,11 +1071,13 @@ class Engine:
 
     def _coming(self, link, within=CLEAR):
         """Is anyone on this path through the intersection, or about to be?"""
-        if self._occ.get(link):
+        if any(u.out is not link for u in self._occ.get(link, ())):  # (not someone waiting there to turn left)
             return True
         if not link.road_link.intersection.is_green(link.road_link):
             return False
         for u in reversed(self._occ.get(link.start, ())):
+            if link.start in self._behind and u.speed < 3.0:  # stuck behind someone waiting to turn left
+                return False
             reach = min(u.speed * within + u.p["usualPosAcc"] * within ** 2 / 2, link.start.max_speed * within)
             if (not u.plan or u.plan[0] is link) and link.start.length - u.pos < reach and (
                     u.speed > 3.0 or self._room(link.end, u)):
@@ -1079,6 +1145,9 @@ class Engine:
                     occ = self._occ.get(d)
                     if ll is not v.plan[0] and occ and back + occ[0].pos < occ[0].length:
                         ahead.append((v.d.length - v.pos + back + occ[0].pos - occ[0].length, occ[0].speed))
+        if i + 1 == len(lst) and self._out:  # someone ahead has pulled out to turn left, and isn't clear of this lane yet
+            ahead += [(v.d.length - v.pos + u.pos - u.length, u.speed) for u in self._out
+                      if u.d.start is v.d and u.pos - u.length < self._wait_at(u.d)]
         ahead = [x for x in ahead if x[0] is not None]
         gap = min((g for g, _ in ahead), default=None)
         if v in self._giving:
@@ -1128,6 +1197,7 @@ class Engine:
         for lst in occ.values():
             lst.sort(key=lambda v: v.pos)
         self._occ = occ
+        self._behind = {v.d.start for v in self._out if v.out is v.d}  # lanes blocked by someone who has pulled out to turn left
 
     def next_step(self):
         dt = self.interval
@@ -1169,6 +1239,8 @@ class Engine:
                 was, v.d = v.d, v.plan.pop(0)
                 if v.d.is_link:
                     rl = v.d.road_link
+                    if v.out is v.d:
+                        self._out.add(v)
                     if self.fastest and was.road.end.stop is not None:
                         self._left_stop(was, v)
                     if v.stopped_for is rl and not rl.intersection.is_green(rl):
@@ -1176,6 +1248,8 @@ class Engine:
                         self.red_turns[was.road.id, was.place] += 1
                 else:
                     self.crossings.append((self.time + dt, v.d.road.start))
+                    self._out.discard(v)
+                    v.out = None
                     v.ri += 1
                     v.stop_since = None
                     self._suit_speed(v, v.d.road)

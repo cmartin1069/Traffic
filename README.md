@@ -167,6 +167,8 @@ start from under "Load a saved design".
 - Drivers take the way that looks fastest when they set off, going by speed limits, bends, turns, slow traffic, and the lines at
   lights and stop signs. Each one's guess is up to 20% off. They think again at every new road, and switch if another way looks
   at least 20 seconds quicker. (On the city grid they start out on the shortest way, and think again only on the way to a light.)
+- Where left turns share the green (one lane, no left arrow), a driver waiting to turn left pulls out into the intersection, and
+  finishes the turn when there's a gap or when the light changes and oncoming traffic stops. This holds for every layout.
 - Drivers slow down for bends too tight for the speed limit, then speed up again.
 - Shortcuts for now: a road keeps the same lanes from one
   intersection to the next; no road can pass over a roundabout; no medians, added left-turn lanes or banned left turns in a design; and an
