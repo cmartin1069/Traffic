@@ -215,6 +215,26 @@ class MapFiles(unittest.TestCase):
                                                  street((-900, -far - 60), (0, -far), (900, -far - 60), kind="tertiary"), street((0, 60), (400, 200), (900, 200), kind="tertiary")]))
             self.assertEqual(len(d["over"]), 2)
 
+    def test_named_streets_without_traffic_are_only_drawn(self):
+        plain = [street((-900, 0), (0, 0), (100, 0), (900, 0), kind="tertiary", name="Main"), street((0, 0), (0, 900), name="Side")]
+        more = [street((0, 0), (0, -150), (-60, -160), kind="service", access="private", name="27th Court"), street((100, 0), (100, 300), access="private", name="Gate"),
+                street((-200, 100), (-300, 100), kind="service"), street((-450, 200), (-900, 200), kind="service", name="Way Out"),
+                street((-100, 0), (-100, -40), name="Short"), street((-100, -40), (-130, -60), name="Shorter")]
+        plain[0][0].insert(1, (-100, 0))
+        d, net, say = self.ready(osm_file(plain + more))
+        lines = {l["name"]: l["pts"] for l in d["lines"]}
+        self.assertEqual(set(lines), {"27th Court", "Gate", "Way Out", "Short", "Shorter"})  # not the one with no name
+        self.assertEqual([[round(c * D.FT) for c in q] for q in lines["27th Court"]], [[0, 0], [0, -150], [-60, -160]])
+        for name, want in (("Short", {(-100, 0), (-100, -40)}), ("Shorter", {(-100, -40), (-130, -60)})):  # each where it belongs
+            self.assertEqual({tuple(round(c * D.FT) for c in q) for q in lines[name]}, want)
+        self.assertAlmostEqual(min(x for x, _ in lines["Way Out"]) * D.FT, -500, delta=1)  # cut off where the map ends
+        self.assertIn("no traffic: 5 named streets", say)
+        # nothing else is any different
+        bare, _, _ = self.ready(osm_file(plain))
+        self.assertEqual((len(d["pieces"]), len(d["roads"]), {r["name"] for r in d["roads"]}), (len(bare["pieces"]), len(bare["roads"]), {"Main", "Side"}))
+        self.assertNotIn("lines", bare)
+        self.assertNotIn("lines", self.ready(osm_file(plain + more), bigger_only=True)[0])
+
     def test_only_the_bigger_roads(self):
         d, _, _ = self.ready(cross(), bigger_only=True)
         self.assertEqual([r["name"] for r in d["roads"]], ["Main"])

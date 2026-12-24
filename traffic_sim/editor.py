@@ -272,6 +272,17 @@ function rampShapes(p){const r=joined(p.id,'inner')||joined(p.id,'outer'),n=r?r.
   if(p.type!=='off'){out.on=beside(bend(portAt(p,'on')[0],b,spot(p,0,-n*LANE),f),LANE/2);
     out.merge=[spot(p,0,-(n+.5)*LANE),spot(p,-p.merge,-(n+.5)*LANE),spot(p,-p.merge-TAPER,-n*LANE)]}
   return out}
+const SHORT={Northeast:'NE',Northwest:'NW',Southeast:'SE',Southwest:'SW',North:'N',South:'S',East:'E',West:'W',Street:'St',Avenue:'Ave',Court:'Ct',Place:'Pl',Terrace:'Ter',Drive:'Dr',Boulevard:'Blvd',Road:'Rd',Lane:'Ln'};
+function onlyDrawn(names){  // streets that came with a map but have no traffic: a thin line each, or else their names, once each
+  const best={};for(const l of ed.d.lines||[]){const pts=l.pts;if(!names){line(pts,Math.max(1.5,3*FT*scale),'#566072');continue}
+    const n=pts.reduce((s,q,i)=>s+(i?near(q,pts[i-1]):0),0);if(!best[l.name]||n>best[l.name][0])best[l.name]=[n,pts]}
+  for(const r of ed.d.roads)delete best[r.name];
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.font='10px system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#14171c';ctx.fillStyle='#8b919c';
+  for(const [name,[n,pts]] of Object.entries(best)){const t=name.replace(/\w+/g,w=>SHORT[w]||w);
+    if(n*FT*scale<ctx.measureText(t).width*.9)continue;  // no room for it yet: zoom in
+    const [a,b]=[.4,.6].map(f=>px(between(pts,n*f,n)[0])),turn=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    ctx.save();ctx.translate((a[0]+b[0])/2,(a[1]+b[1])/2);ctx.rotate(Math.abs(turn)>Math.PI/2+.01?turn+Math.PI:turn);ctx.strokeText(t,0,0);ctx.fillText(t,0,0);ctx.restore()}}
+function backdrop(){if(layout()===4){onlyDrawn();onlyDrawn(true)}}  // under the traffic
 function drawEditor(){
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);ctx.lineCap='butt';ctx.lineJoin='round';
   const step=[100,500,1000,5000].find(s=>s*FT*scale>14)||10000,[x0,y0]=feet(0,H),[x1,y1]=feet(W,0);
@@ -283,6 +294,7 @@ function drawEditor(){
   const over=r=>[r.a,r.b].some(([id,k])=>piece(id).type==='bridge'&&k%2===piece(id).over);
   const road=r=>{const pts=roadPoints(r),c=tint(r.id,r.kind==='highway'?'#434b58':r.kind==='ramp'?'#4a4560':'#363d47');
     if(r.kind==='ramp'){const mid=beside(pts,r.lanes*LANE/2);line(mid,wide(r.lanes),c);arrow(mid,'#c084fc')}else if(r.oneway)oneWay(pts,r.lanes,c);else twoWay(pts,r.lanes,c)};
+  onlyDrawn();
   ed.d.roads.filter(r=>!over(r)).forEach(road);
   for(const p of ed.d.pieces)if(p.type==='bridge'){const r=joined(p.id,String(p.over))||joined(p.id,String(p.over+2)),n=r?r.lanes:2,w=WAYS[p.over],e=STUB*.8;
     line([[p.x-w[0]*e,p.y-w[1]*e],[p.x+w[0]*e,p.y+w[1]*e]],wide(r&&r.oneway?n:2*n,4)+Math.max(5,3*scale),'#9aa3b2')}
@@ -310,6 +322,7 @@ function drawEditor(){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   const label=(t,x,y,font,color)=>{ctx.font=font;ctx.lineWidth=3;ctx.strokeStyle='#14171c';ctx.strokeText(t,x,y);ctx.fillStyle=color;ctx.fillText(t,x,y)};
   for(const [t,[n,pts]] of Object.entries(longest))if(n*FT*scale>90){const [x,y]=px(between(pts,n/2,n)[0]);label(t,x,y,'11px system-ui,sans-serif','#cdd3dc')}  // street names, once each
+  onlyDrawn(true);ctx.textAlign='center';ctx.textBaseline='middle';
   for(const p of ed.d.pieces)if(p.type==='cross'&&guessed(p,'control')){const [x,y]=px([p.x,p.y]);label('?',x+15,y-13,'700 14px system-ui,sans-serif','#ffb224')}
   const drawing=ed.act&&ed.act.kind==='road';
   for(const p of ed.d.pieces)for(const k of portsOf(p))if(!joined(p.id,k)&&(p.type!=='edge'||drawing)){const [x,y]=portSpot(p,k),on=ed.mouse&&near(ed.mouse,[x,y])<13;

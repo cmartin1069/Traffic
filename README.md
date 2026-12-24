@@ -185,6 +185,8 @@ file. Then, in the design editor, press **Pick a map file** under "Bring in a re
   lights or stop signs are a guess. Changing a setting clears its mark.
 - Maps have no traffic counts. Every "vehicles an hour" at a map edge is a guess, and light timing is the simulator's own.
 - Left out: ramps and separate turning lanes, driveways and parking lots, dead ends under 300 ft, and loops back to the same intersection.
+  Those that have a name, and private streets with a name, are drawn as thin lines with no traffic, to help you find your way. (Not with
+  "Bigger roads only".)
   A highway comes in as two one-way roads.
 - Changed to fit: a road keeps one number of lanes and one speed limit between intersections (whichever covers most of it); roads that meet at
   under 30 degrees are swung apart; and a road that leaves the map right after an intersection is lengthened, up to 500 ft.

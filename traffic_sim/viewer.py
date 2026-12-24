@@ -41,6 +41,7 @@ const fmt=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(
 function drawFrame(A,B,a){  // A, B: consecutive frames; a: how far between them (0-1)
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);
   ctx.lineCap='butt';ctx.lineJoin='round';
+  if(window.backdrop)backdrop();  // (the live page's)
   ctx.fillStyle='#2a2f37';
   if(streets())D.intersections.forEach((p,n)=>{const c=D.corners&&D.corners[n];
     if(c){ctx.beginPath();for(const [x,y] of c)ctx.lineTo(X(x),Y(y));ctx.fill();return}

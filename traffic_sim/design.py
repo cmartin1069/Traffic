@@ -17,7 +17,8 @@ Where two roads (or a road and a ramp piece) cross without a piece between them,
 [id on top, id below] pairs; for a pair that isn't listed, it's the later one in the design, pieces coming before roads.
 Each road is {"id", "a": [piece, port], "b": [piece, port], "kind", "lanes" (each way), "mph", "oneway" (from a to b), "via" (the
 points it winds through, in order from a to b)}. Roads are two-way unless oneway; ramps always go one way.
-A design that came from a map (see osm.py) also has "credit", whose map it is; its roads may have a "name", and its pieces and roads a
+A design that came from a map (see osm.py) also has "credit", whose map it is, and maybe "lines", only to look at: [{"name", "pts"}], streets
+with no traffic, which nothing else here takes any notice of. Its roads may have a "name", and its pieces and roads a
 "guess": which of their settings the map didn't give.
 """
 import json
@@ -38,6 +39,7 @@ SLANT = 0.5  # sine of the sharpest angle at which one road can go over another
 SHARPEST = 30.0  # degrees; the least there can be between two roads at an intersection
 WIDEST = 45.0  # m; from the middle of an intersection to its stop lines, where roads meet at a slant
 SHORTEST = 30.0  # m; of any road, between intersections
+LINES, LINE = 300, 200  # the most streets that are only drawn, and points in each
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "designs")
 PORTS = {"edge": ["0"], "cross": list("012345"), "bridge": list("0123"), "round": list("01234567"), "off": ["outer", "inner", "off"],
          "on": ["outer", "inner", "on"], "pair": ["outer", "inner", "off", "on"]}
@@ -103,7 +105,8 @@ def clean(d):
     for a, b in d.get("over", [])[:1000]:
         if isinstance(a, str) and isinstance(b, str) and a != b and {a, b} <= ids | set(kinds):
             over[frozenset((a, b))] = [a, b]
-    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads, "over": list(over.values()),
+    lines = [{"name": str(l["name"])[:60], "pts": [[num(x, -1e5, 1e5), num(y, -1e5, 1e5)] for x, y in l["pts"][:LINE]]} for l in (d.get("lines") or [])[:LINES]]
+    return {"name": str(d.get("name", ""))[:60], "pieces": pieces, "roads": roads, "over": list(over.values()), **({"lines": lines} if lines else {}),
             **({"credit": "OpenStreetMap"} if d.get("credit") == "OpenStreetMap" else {})}
 
 

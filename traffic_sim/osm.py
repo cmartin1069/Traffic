@@ -34,6 +34,8 @@ class MapError(ValueError):
 def read(text, bigger_only=False):
     """An OpenStreetMap file's text -> (design, [what to know about how it came in])."""
     nodes, ways, box = parse(text)
+    drawn = [w for w in ways if "line" in w]
+    ways = [w for w in ways if "line" not in w]
     ways = [w for w in ways if not bigger_only or w["rank"] >= MAIN]
     if not any(not w["link"] for w in ways):
         raise MapError("There are no " + ("bigger " if bigger_only else "") + "roads in that file.")
@@ -45,7 +47,8 @@ def read(text, bigger_only=False):
     if n > 200 or len(g.edges) > 400:
         raise MapError(f"That area is too big: it needs {n} pieces and {len(g.edges)} roads, and a design can have 200 and 400. "
                        "Export a smaller area" + ("." if bigger_only else ", or bring in only the bigger roads."))
-    d = D.clean(g.design())
+    lines = [] if bigger_only else outlines(nodes, drawn, box) + g.left
+    d = D.clean({**g.design(), "lines": tidied(lines)})
     links = sum(w["link"] for w in ways)
     kinds = [p["type"] for p in d["pieces"]]
     say = [f"Came in: {some(kinds.count('cross'), 'intersection')}, {some(kinds.count('round'), 'roundabout')} and {some(len(d['roads']), 'road')}."]
@@ -55,6 +58,8 @@ def read(text, bigger_only=False):
         say.append(f"Guessed, as the map doesn't say: lanes on {some(lanes, 'road')}, the speed limit on {mph}, and lights or stop signs at "
                    f"{some(control, 'intersection')}. Click one to check it.")
     say.append("The map has no traffic counts, so the vehicles an hour at every map edge are guesses.")
+    if d.get("lines"):
+        say.append(f"Only drawn, as thin lines with no traffic: {some(len({l['name'] for l in d['lines']}), 'named street')} (private streets, service roads and short dead ends).")
     if links:
         say.append(f"Left out: ramps and separate turning lanes ({links} on the map).")
     if g.divided:
@@ -99,7 +104,7 @@ def parse(text):
         ways = [w for w in (way([n.get("ref") for n in e.iter("nd") if n.get("ref") in spots], tags(e)) for e in root.iter("way")) if w]
     except (TypeError, ValueError) as e:
         raise e if isinstance(e, MapError) else MapError("That file is damaged.") from None
-    used = [spots[n] for w in ways for n in w["nodes"]] or list(spots.values())
+    used = [spots[n] for w in ways if "line" not in w for n in w["nodes"]] or list(spots.values())
     x0, y0, x1, y1 = box or (min(s[0] for s in used), min(s[1] for s in used), max(s[0] for s in used), max(s[1] for s in used))
     if not all(map(math.isfinite, (x0, y0, x1, y1))) or not -85 < y0 <= y1 < 85 or not all(math.isfinite(c) for s in used for c in s[:2]):
         raise MapError("That file is damaged.")
@@ -111,12 +116,14 @@ def parse(text):
 
 
 def way(ids, t):
-    """What matters about one of the map's ways, or None if it isn't a road for this."""
+    """What matters about one of the map's ways, or None if it isn't a road for this. "line": it's only to be drawn."""
     kind = t.get("highway", "")
     link, kind = kind.endswith("_link"), kind.removesuffix("_link")
     ids = [n for i, n in enumerate(ids) if not i or n != ids[i - 1]]
-    if kind not in TYPES or len(ids) < 2 or t.get("area") == "yes" or t.get("access") in ("no", "private"):
+    if kind not in TYPES and kind != "service" or len(ids) < 2 or t.get("area") == "yes":
         return None
+    if kind == "service" or t.get("access") in ("no", "private"):
+        return {"nodes": ids, "name": t["name"][:60], "line": True} if t.get("name") and not link else None
     rank, mph, lanes, _ = TYPES[kind]
     ring = t.get("junction") in ("roundabout", "circular")
     one = t.get("oneway", "yes" if ring or kind == "motorway" else "no")
@@ -155,6 +162,7 @@ class Graph:
 
     def __init__(self, nodes, ways, box):
         self.spots, self.edges, self.dead, self.loops, self.extra = {}, [], 0, 0, 0
+        self.left = []  # [(name, points)]: what's left out of the roads that have names
         self.scraps = 0  # roads the edge of the map leaves too little of
         self.divided, self.merged, self.wrong = set(), 0, set()  # names of divided roads; intersections made one; roads mapped the wrong way
         home = self.rings(nodes, [w for w in ways if w["ring"]], box)
@@ -254,6 +262,7 @@ class Graph:
                     self.fold(e)
                 else:
                     self.loops += 1
+                    self.leave(e)
             self.halves()
             ends = {}
             for e in self.edges:
@@ -264,6 +273,7 @@ class Graph:
                 if free and length(e["pts"]) < STUBBY:
                     self.edges.remove(e)
                     self.dead += 1
+                    self.leave(e)
                     for k in (e["a"], e["b"]):
                         ends[k] -= 1
             for id in [k for k, s in self.spots.items() if ends.get(k) == 2 and s["kind"] == "cross"]:
@@ -273,8 +283,17 @@ class Graph:
                 for e in sorted(self.at(id), key=lambda e: -main(e)["rank"])[most:]:
                     self.edges.remove(e)
                     self.extra += 1
+                    self.leave(e)
             if len(self.edges) == n:
                 return
+
+    def leave(self, e):
+        """Road e is being left out: keep the line of each stretch of it that has a name."""
+        at, k = 0.0, length(e["pts"]) / (sum(n for n, _ in e["parts"]) or 1.0)  # (the road may have been moved since its parts were measured)
+        for n, w in e["parts"] if k > 0.7 else [(at + length(e["pts"]) / k, main(e))]:  # (a divided road has the parts of both its sides)
+            if w["name"] and n * k > 1:
+                self.left.append((w["name"], stretch(e["pts"], at, at + n * k)))
+            at += n * k
 
     def pull_in(self):
         """Start and end each road at the middle of a roundabout, where it joins one."""
@@ -571,6 +590,7 @@ class Graph:
                 else:
                     if long < LEAST_IN:
                         gone.append(e)
+                        self.leave(e)
         self.edges = [e for e in self.edges if not any(e is x for x in gone)]
         self.scraps += len(gone)
         return bool(gone)
@@ -705,7 +725,8 @@ def road(e):
 
 def turned(e):
     long = length(e["pts"])
-    return {**e, "a": e["b"], "b": e["a"], "pts": e["pts"][::-1], "layers": e["layers"][::-1], "signs": [(long - f, t) for f, t in e["signs"]]}
+    return {**e, "a": e["b"], "b": e["a"], "pts": e["pts"][::-1], "layers": e["layers"][::-1], "parts": e["parts"][::-1],
+            "signs": [(long - f, t) for f, t in e["signs"]]}
 
 
 # ------------------------------------------------------------ shapes
@@ -778,6 +799,16 @@ def along(pts, far):
     return pts[-1]
 
 
+def stretch(pts, a, b):
+    """The part of a line of points from this far along it to that far."""
+    out, s = [along(pts, a)], 0.0
+    for p, q in zip(pts, pts[1:]):
+        s += math.dist(p, q)
+        if a < s < b:
+            out.append(q)
+    return out + [along(pts, b)]
+
+
 def evenly(pts, n):
     return [along(pts, length(pts) * k / (n - 1)) for k in range(n)]
 
@@ -824,6 +855,32 @@ def dips(pts, box):
             left = left[0], left[1] + math.dist(p, q)
         if out[k] and out[k][1][1]:
             left = k, math.dist(out[k][1][0], q)
+    return out
+
+
+def outlines(nodes, ways, box):
+    """The parts on the map of roads that are only drawn: [(name, points)]."""
+    out = []
+    for w in ways:
+        pts, run = [nodes[n][:2] for n in w["nodes"]], []
+        for part in [*(clip(p, q, box) for p, q in zip(pts, pts[1:])), None]:
+            if part and run and run[-1] == part[0][0]:
+                run.append(part[1][0])
+                continue
+            if run:
+                out.append((w["name"], run))
+            run = [part[0][0], part[1][0]] if part else []
+    return out
+
+
+def tidied(lines):
+    """As a design has them: the longest first, if there are too many, and with no more points than they need."""
+    out = []
+    for name, pts in sorted(lines, key=lambda l: -length(l[1]))[:D.LINES]:
+        close = CLOSE / 2
+        while len(few := thin(pts, close)) > D.LINE:
+            close *= 2
+        out.append({"name": name, "pts": [[round(c, 1) for c in q] for q in few]})
     return out
 
 
