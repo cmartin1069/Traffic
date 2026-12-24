@@ -188,8 +188,9 @@ file. Then, in the design editor, press **Pick a map file** under "Bring in a re
   A highway comes in as two one-way roads.
 - Changed to fit: a road keeps one number of lanes and one speed limit between intersections (whichever covers most of it); roads that meet at
   under 30 degrees are swung apart; and a road that leaves the map right after an intersection is lengthened, up to 500 ft.
+  If something is in its way it's turned a little, and if there's still no room it's left out.
 - A divided road comes in as one road, without the strip down the middle, so cars can turn left across it where the real strip may stop them.
-  Intersections under 150 ft apart are made one, and those only a little farther apart are moved to leave room between them.
+  Intersections under 150 ft apart are made one, and those only a little farther apart are moved to leave room between them. So is one that's a little too close to a bridge.
 - Anything that still can't run as it is is listed to fix in the editor.
 - A design can have up to 200 pieces and 400 roads. For more than that, pick a smaller area or "Bigger roads only".
 

@@ -23,6 +23,7 @@ APART = 150.0  # ft; the two sides of a divided road are no farther apart than t
 MERGE = 150.0  # ft; intersections closer together than this are really one
 WIDE = 220.0  # ft; what's made into one intersection is no farther across than this
 ROOM = 270.0  # ft; there has to be this much from one intersection to the next
+LEAST_IN = 200.0  # ft; a road off the map with less than this, and no room for more, is left out
 STEP = 90.0  # ft; between the points a winding road goes through
 
 
@@ -67,6 +68,8 @@ def read(text, bigger_only=False):
         say.append(f"Left out: {some(g.dead, 'dead end')} shorter than {STUBBY:.0f} feet.")
     if g.loops:
         say.append(f"Left out: {some(g.loops, 'loop')} leading back to the same intersection.")
+    if g.scraps:
+        say.append(f"Left out: {some(g.scraps, 'road')} cut off by the edge of the map right after an intersection, with no room to make {'it' if g.scraps == 1 else 'them'} longer.")
     if g.extra:
         say.append(f"Left out: {some(g.extra, 'road')} where too many meet in one place.")
     return d, say
@@ -152,6 +155,7 @@ class Graph:
 
     def __init__(self, nodes, ways, box):
         self.spots, self.edges, self.dead, self.loops, self.extra = {}, [], 0, 0, 0
+        self.scraps = 0  # roads the edge of the map leaves too little of
         self.divided, self.merged, self.wrong = set(), 0, set()  # names of divided roads; intersections made one; roads mapped the wrong way
         home = self.rings(nodes, [w for w in ways if w["ring"]], box)
         ways = [w for w in ways if not w["ring"]]
@@ -162,9 +166,9 @@ class Graph:
         for w in ways:
             run = None  # the edge being followed
             ids = w["nodes"]
+            clips = dips([nodes[n][:2] for n in ids], box)
             for k, (m, n) in enumerate(zip(ids, ids[1:])):
-                p, q = nodes[m], nodes[n]
-                part = clip(p[:2], q[:2], box)
+                q, part = nodes[n], clips[k]
                 if not part:
                     if run and run["layers"]:  # (it left the map right at m)
                         self.add(run, self.cut(run["pts"][-1]))
@@ -232,9 +236,12 @@ class Graph:
         self.across()
         self.gather()
         self.tidy()
+        self.nip()
         self.gather()
         self.tidy()
         self.make_room()
+        while self.lead_in():
+            self.tidy()
         used = {e[k] for e in self.edges for k in "ab"}
         self.merged = sum(k in used and s["kind"] == "cross" and "all" in s and len(self.at(k)) > 1 for k, s in self.spots.items())
 
@@ -361,6 +368,15 @@ class Graph:
                 self.unite(one, two)
         self.settle()
 
+    def nip(self):
+        """Where the two sides of a divided road part right at the edge of the map, beside an intersection, they part at the intersection."""
+        for e in list(self.edges):
+            for k, o in ("ab", "ba"):
+                if self.spots[self.root(e[k])]["kind"] == "cut" and self.spots[self.root(e[o])]["kind"] == "cross" and length(e["pts"]) < MERGE \
+                        and len(self.at(e[k])) > 1:
+                    self.unite(e[o], e[k])
+        self.settle()
+
     def gather(self):
         """Make one intersection of those that are too close together to be more."""
         for e in sorted(self.edges, key=lambda e: length(e["pts"])):
@@ -406,8 +422,10 @@ class Graph:
         self.edges = keep
 
     def make_room(self):
-        """Move intersections that are only just too close together apart."""
+        """Move intersections that are only just too close together, or too close to a bridge, apart."""
         inner = lambda id: self.spots[id]["kind"] != "cut" and len(self.at(id)) > 1
+        was = {id: s["at"] for id, s in self.spots.items()}
+        over = [(id, at, need) for id, at, need in self.beside_bridges() if inner(id)]
         for _ in range(60):
             done = True
             for e in self.edges:
@@ -419,14 +437,45 @@ class Graph:
                     for k, s in (("a", -by), ("b", by)):
                         x, y = self.spots[e[k]]["at"]
                         self.spots[e[k]]["at"] = x + (q[0] - p[0]) * s, y + (q[1] - p[1]) * s
+            for id, at, need in over:
+                x, y = self.spots[id]["at"]
+                gap = math.dist((x, y), at)
+                if 1 < gap < need - 1:
+                    done = False
+                    self.spots[id]["at"] = at[0] + (x - at[0]) * need / gap, at[1] + (y - at[1]) * need / gap
             if done:
                 break
         for i, e in enumerate(self.edges):
+            for k, o in ("ab", "ba"):  # a road that soon leaves the map goes along with its intersection
+                if self.spots[e[k]]["kind"] == "cut" and length(e["pts"]) < LEAD_IN and len(self.at(e[k])) == 1:
+                    dx, dy = (c - d for c, d in zip(self.spots[e[o]]["at"], was[e[o]]))
+                    e = {**e, "pts": [(x + dx, y + dy) for x, y in e["pts"]]}
+                    self.spots[e[k]]["at"] = e["pts"][0 if k == "a" else -1]
             for k in "ab":
                 at = self.spots[e[k]]["at"]
                 if at != e["pts"][0 if k == "a" else -1]:
                     e = shifted(e, k, at, math.dist(at, e["pts"][0 if k == "a" else -1]) + 20)
             self.edges[i] = e
+
+    def beside_bridges(self):
+        """Where one road crosses another near an intersection of either: [(the intersection, where they cross, how far apart those must be)]."""
+        out = []
+        wide = lambda e: D.half(road(e)) / D.FT
+        for i, e in enumerate(self.edges):
+            for o in self.edges[i + 1:]:
+                if {e["a"], e["b"]} & {o["a"], o["b"]}:
+                    continue
+                for at, f, g, u, v in D.crossings(e["pts"], o["pts"]):
+                    sin, cos = abs(u[0] * v[1] - u[1] * v[0]), abs(u[0] * v[0] + u[1] * v[1])
+                    if sin < D.SLANT:
+                        continue
+                    top, low = (e, o) if layer_at(e, f) > layer_at(o, g) else (o, e)
+                    reach = (wide(low) + wide(top) * cos) / sin + 4 / D.FT
+                    for id in {e["a"], e["b"], o["a"], o["b"]}:
+                        if self.spots[id]["kind"] == "cross" and math.dist(self.spots[id]["at"], at) > ROOM / 4:
+                            size = max(12.0, *(D.LANE * main(x)["lanes"] + 8 for x in self.at(id))) / D.FT
+                            out.append((id, at, reach + size + 10))
+        return out
 
     def join(self, id):
         """Make one road of the two that meet here, if traffic can just run on."""
@@ -447,7 +496,6 @@ class Graph:
 
     # -------------------------------------------------------- making pieces of them
     def design(self):
-        self.lead_in()
         legs = {}  # spot -> [(road number, which end)]
         for i, e in enumerate(self.edges):
             for end in "ab":
@@ -491,26 +539,41 @@ class Graph:
         return {"name": "", "pieces": pieces, "roads": roads, "over": self.over(), "credit": "OpenStreetMap"}
 
     def lead_in(self):
-        """Lengthen the roads that leave the map right after an intersection, so there's room for a line of traffic."""
+        """Lengthen the roads that leave the map right after an intersection, so there's room for a line of traffic. Leave out those there's no
+        room for. -> were there any?"""
+        gone = []
         for e in self.edges:
             for end, i, j in (("a", 0, 1), ("b", -1, -2)):
-                inner, more = e["b" if end == "a" else "a"], LEAD_IN - length(e["pts"])
+                inner, long = e["b" if end == "a" else "a"], length(e["pts"])
+                more = LEAD_IN - long
                 if self.spots[e[end]]["kind"] != "cut" or self.spots[inner]["kind"] == "cut" or more <= 0:
                     continue
                 (x, y), (u, w) = e["pts"][i], e["pts"][j]
                 far = math.dist((x, y), (u, w)) or 1.0
-                rest = [o["pts"] for o in self.edges if inner not in (o["a"], o["b"])]
-                # as far as it can go without running into another road; or even back a little, if they'd meet just off the map
-                for step in (more, more * 0.75, more * 0.5, more * 0.25, 0.0, -50.0, -100.0):
-                    if step < 0 and far + step < 50:
-                        break
-                    new = x + (x - u) / far * step, y + (y - w) / far * step
+                rest = [o["pts"] for o in self.edges if inner not in (o["a"], o["b"]) and not any(o is x for x in gone)]
+                beside = [o["pts"] for o in self.edges if inner in (o["a"], o["b"]) and o is not e and not any(o is x for x in gone)]
+                # as far as it can go without running into another road; or even back a little, if they'd meet just off the map; or else turned a bit
+                ways = [(step, 0) for step in (more, more * 0.75, more * 0.5, more * 0.25, 0.0, -50.0, -100.0)]
+                if long + more * 0.25 < LEAST_IN + 50:
+                    ways[3:] = [(step, turn) for turn in (15, -15, 30, -30, 45, -45) for step in (more, more * 0.75, more * 0.5)] + ways[3:]
+                for step, turn in ways:
+                    if step < 0 and far + step < 50 or long + step < LEAST_IN:
+                        continue
+                    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                    dx, dy = (x - u) / far * (far + step), (y - w) / far * (far + step)
+                    new = u + dx * c - dy * s, w + dx * s + dy * c
                     line = [new, (u, w)]
-                    if not any(D.crossings(line, o) or D.beside(line, o, 80) for o in rest):
+                    if not any(D.crossings(line, o) or D.beside(line, o, 80) for o in rest) and not (turn and any(D.from_line(new, o) < 150 for o in beside)):
                         e["pts"][i] = self.spots[e[end]]["at"] = new
                         if end == "a":
                             e["signs"] = [(f + step, t) for f, t in e["signs"]]
                         break
+                else:
+                    if long < LEAST_IN:
+                        gone.append(e)
+        self.edges = [e for e in self.edges if not any(e is x for x in gone)]
+        self.scraps += len(gone)
+        return bool(gone)
 
     def heading(self, i, end, far):
         """The direction, in degrees, in which road i sets off from this end of it."""
@@ -568,15 +631,23 @@ class Graph:
         total = length(line)
         n = min(58, max(2, round(total / STEP)))  # even steps along it, with the corners rounded off
         out = [along(line, total * k / n) for k in range(n + 1)]
-        for k in range(12):  # (more rounding, if it's still too tight for a road this wide)
+        rounded = []
+        for _ in range(12):
             out = out[:1] + [tuple((a + 2 * b + c) / 4 for a, b, c in zip(*q)) for q in zip(out, out[1:], out[2:])] + out[-1:]
-            if k:
+            rounded.append(out)
+        need, best = D.LANE * main(e)["lanes"] + TURN, None
+        for spare in (0, 40, 80, 120, 160):  # if it's still too tight for a road this wide: more rounding, then more room to turn at its ends
+            for out in rounded[1:]:
                 bent = [k for k in range(1, n) if D.from_line(out[k], [out[max(0, k - 2)], out[min(n, k + 2)]]) > 0.5]
                 near = {j for k in bent for j in (k - 1, k, k + 1) if 0 < j < n}
-                via = [[round(c, 1) for c in out[k]] for k in sorted(near) if clear[0] < total * k / n < total - clear[1]]
-                if not via or D.tightest(D.winding(*ports[0], *ports[1], via)) * D.FT > D.LANE * main(e)["lanes"] + TURN:
-                    break
-        return via
+                via = [[round(c, 1) for c in out[k]] for k in sorted(near)
+                       if clear[0] + spare * bool(clear[0]) < total * k / n < total - clear[1] - spare * bool(clear[1])]
+                room = D.tightest(D.winding(*ports[0], *ports[1], via)) * D.FT
+                if room > need:
+                    return via
+                if spare == 0 or room > best[0] * 1.1:
+                    best = room, via
+        return best[1]
 
     def over(self):
         """Which road is on top, where the map says."""
@@ -624,6 +695,12 @@ def main(e):
         if not said(k):
             out["guess"].append(k)
     return out
+
+
+def road(e):
+    """As much of road e's settings as its width depends on."""
+    w = main(e)
+    return {"lanes": w["lanes"], "oneway": e["one"], "kind": "street"}
 
 
 def turned(e):
@@ -730,6 +807,24 @@ def clip(p, q, box):
         return None
     at = lambda t: (p[0] + dx * t, p[1] + dy * t)
     return (at(lo) if lo else p, lo > 0), (at(hi) if hi < 1 else q, hi < 1)
+
+
+def dips(pts, box):
+    """clip, for each stretch of a line of points; but where it leaves the map and soon comes back, it's as if it had stayed."""
+    out, left = [clip(p, q, box) for p, q in zip(pts, pts[1:])], None  # left: (the stretch in which it left, how far it's been since)
+    for k, (p, q) in enumerate(zip(pts, pts[1:])):
+        part = out[k]
+        if left and part:
+            far = left[1] + math.dist(p, part[0][0])
+            if far < STUBBY:
+                for j in range(left[0], k + 1):
+                    out[j] = (out[j][0] if j == left[0] else (pts[j], False)), (part[1] if j == k else (pts[j + 1], False))
+            left = None
+        elif left:
+            left = left[0], left[1] + math.dist(p, q)
+        if out[k] and out[k][1][1]:
+            left = k, math.dist(out[k][1][0], q)
+    return out
 
 
 def thin(pts, close):

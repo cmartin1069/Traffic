@@ -170,6 +170,51 @@ class MapFiles(unittest.TestCase):
             d, _, _ = self.ready(osm_file([street((-900, 0), (0, 0), (gap, 0), (900, 0), kind="tertiary"), street((0, 0), (0, 900)), street((gap, 0), (gap, -900))]))
             self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), want)
 
+    def test_an_intersection_moved_past_the_edge_of_the_map(self):
+        # the last two are a little too close together, and the map ends right after the last
+        d, _, _ = self.ready(osm_file([street((0, -900), (0, -394), (0, -326), (0, -100), (0, 900), kind="tertiary", name="Ave"),
+                                       *(street((-900, y), (0, y), (900, y), name=f"{-y} St") for y in (-394, -326, -100))]))
+        low = min((p for p in d["pieces"] if p["type"] == "cross"), key=lambda p: p["y"])
+        out = [p for p in d["pieces"] if p["type"] == "edge" and abs(p["x"]) < 50 and p["y"] < 0]
+        self.assertEqual(len(out), 1)
+        self.assertLess(out[0]["y"], low["y"] - 400)
+
+    def test_roads_cut_off_right_after_an_intersection(self):
+        main = [street((-900, 300), (0, 300), (900, 300), kind="tertiary"), street((0, 900), (0, 300), (0, -900))]
+        # a scrap of road in the corner, with a highway close by on each side: no room for it
+        close = [street((-900, y), (900, y), kind="motorway", oneway="yes", name=f"I {y}") for y in (-370, -400)]
+        corner = [street((495, -385), (900, -385), oneway="yes", name="Scrap"), street((495, -385), (495, -384), (900, -384), name="Bit")]
+        d, _, say = self.ready(osm_file(main[:1] + close[:1] + corner + close[1:], box=(-500, -430, 500, 400)))
+        self.assertFalse({"Scrap", "Bit"} & {r.get("name") for r in d["roads"]})
+        self.assertIn("cut off by the edge of the map right after an intersection", say)
+
+    def test_a_divided_road_that_leaves_right_after_an_intersection(self):
+        side = lambda x, up: street(*[(x, y) for y in ((-900, 370, 900) if up else (900, 370, -900))], oneway="yes", kind="primary", name="Blvd", lanes="3")
+        d, _, say = self.ready(osm_file([side(10, True), side(-10, False), street((-900, 370), (-10, 370), (10, 370), (900, 370), kind="tertiary", name="St")]))
+        self.assertEqual([r["name"] for r in d["roads"]].count("Blvd"), 2)  # it isn't lost
+        self.assertEqual(sum(p["type"] == "edge" for p in d["pieces"]), 4)
+        self.assertNotIn("cut off", say)
+
+    def test_a_divided_road_that_dips_off_the_map_and_comes_back(self):
+        ways = [street((0, 900), (0, -391), (3, -900), name="Ave"), street((0, -391), (150, -385), (300, -390), (420, -430), oneway="yes", name="Drive"),
+                street((420, -445), (300, -399), (30, -399), (-6, -401), (0, -391), oneway="yes", name="Drive")]
+        d, _, _ = self.ready(osm_file(ways))
+        self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), 1)
+
+    def test_a_divided_road_that_parts_just_off_the_map(self):
+        ways = [street((0, 900), (0, -391), (3, -401), name="Ave"), street((3, -401), (20, -394), (150, -388), (300, -402), (420, -430), oneway="yes", name="Drive"),
+                street((420, -418), (300, -392), (150, -378), (0, -391), (-15, -398), (-150, -440), oneway="yes", name="Drive")]
+        d, _, _ = self.ready(osm_file(ways))
+        [r] = [r for r in d["roads"] if r.get("name") == "Drive" and not r["oneway"]]
+        self.assertEqual(sum(p["type"] == "cross" for p in d["pieces"]), 1)
+
+    def test_a_bridge_close_to_an_intersection(self):
+        for far in (24, 28, 32):
+            top = [street((-900, y), (900, y), kind="motorway", oneway="yes", lanes="3", bridge="yes", layer="1", name=f"I {y}") for y in (0, 24)]
+            d, _, _ = self.ready(osm_file(top + [street((0, -900), (0, -far), (0, 60), (0, 900), kind="secondary", lanes="4"),
+                                                 street((-900, -far - 60), (0, -far), (900, -far - 60), kind="tertiary"), street((0, 60), (400, 200), (900, 200), kind="tertiary")]))
+            self.assertEqual(len(d["over"]), 2)
+
     def test_only_the_bigger_roads(self):
         d, _, _ = self.ready(cross(), bigger_only=True)
         self.assertEqual([r["name"] for r in d["roads"]], ["Main"])
