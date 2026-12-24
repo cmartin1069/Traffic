@@ -181,6 +181,7 @@ file. Then, in the design editor, press **Pick a map file** under "Bring in a re
 
 - What comes in: each road's shape, name, lanes, speed limit and one-way direction; roundabouts; traffic lights and stop signs; and which road
   is on top where two cross.
+- Street names show beside the roads while the traffic runs. Where there's no room for a name it's left out until you zoom in.
 - What the map leaves out is guessed from the type of road, and says "(a guess)" when you click it. An orange ? marks an intersection whose
   lights or stop signs are a guess. Changing a setting clears its mark.
 - Maps have no traffic counts. Every "vehicles an hour" at a map edge is a guess, and light timing is the simulator's own.

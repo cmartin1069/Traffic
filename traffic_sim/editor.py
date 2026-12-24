@@ -282,7 +282,47 @@ function onlyDrawn(names){  // streets that came with a map but have no traffic:
     if(n*FT*scale<ctx.measureText(t).width*.9)continue;  // no room for it yet: zoom in
     const [a,b]=[.4,.6].map(f=>px(between(pts,n*f,n)[0])),turn=Math.atan2(b[1]-a[1],b[0]-a[0]);
     ctx.save();ctx.translate((a[0]+b[0])/2,(a[1]+b[1])/2);ctx.rotate(Math.abs(turn)>Math.PI/2+.01?turn+Math.PI:turn);ctx.strokeText(t,0,0);ctx.fillText(t,0,0);ctx.restore()}}
-function backdrop(){if(layout()===4){onlyDrawn();onlyDrawn(true)}}  // under the traffic
+// --- street names while it runs: beside the road, clear of other roads, of the numbers and dials at the lights, and of each other
+let namesFor=[],nameSpots=[],zoomed=[0,0];  // zoomed: [the last zoom, when it changed]
+function placeNames(){  // [{t, x, y: from the middle of the map, on the screen, turn, road: has it traffic?}] at this zoom
+  const k=FT*scale,flat=pts=>pts.map(q=>[q[0]*k,-q[1]*k]),long=pts=>pts.reduce((s,q,i)=>s+(i?near(q,pts[i-1]):0),0),ways=[],names={},out=[];
+  const add=(name,raw,half,road)=>{const pts=flat(raw),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),w={pts,half,road,n:long(pts),box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+    ways.push(w);if(name)(names[name.replace(/\w+/g,x=>SHORT[x]||x)]||=[]).push(w)};
+  for(const r of ed.d.roads){const pts=roadPoints(r);add(r.name,r.kind==='ramp'?beside(pts,r.lanes*LANE/2):pts,halfOf(r)*k,true)}
+  for(const l of ed.d.lines||[])add(l.name,l.pts,1.5*k,false);
+  const x0=W/2-cx*scale,y0=H/2+cy*scale,far=scale<3.5,taken=[];  // taken: [x, y, how far to stay from it]
+  for(const p of D.intersections){const x=X(p[0]+p[2])+(far?42:4)-x0,y=Y(p[1]+p[2])-14-y0;for(let i=0;i<5;i++)taken.push([x+8+i*16,y,20])}
+  for(const d of dialSpots())taken.push([d.x-x0,d.y-y0,20],[d.x-21-x0,d.y-y0,16],[d.x-x0,d.y-19-y0,14]);
+  if(far)lanePlaces().forEach(([j,off],n)=>{const s=D.signals[n],c=Math.cos(s[3]),i=Math.sin(s[3]),over=(j+.5)*(Math.abs(i)>.7?20:14)-off*scale;
+    for(const along of [-9,-26])taken.push([X(s[1])+c*along+i*over-x0,Y(s[2])-i*along+c*over-y0,15])});
+  const clear=dots=>{const xs=dots.map(q=>q[0]),ys=dots.map(q=>q[1]),a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
+    for(const [x,y,r] of taken)if(x>a-r&&x<b+r&&y>c-r&&y<d+r&&dots.some(q=>near(q,[x,y])<r))return false;
+    for(const w of ways){const r=w.half+7;if(w.box[0]>b+r||w.box[2]<a-r||w.box[1]>d+r||w.box[3]<c-r)continue;
+      for(let i=1;i<w.pts.length;i++){const [u,v]=w.pts[i-1],[g,h]=w.pts[i];if(Math.min(u,g)>b+r||Math.max(u,g)<a-r||Math.min(v,h)>d+r||Math.max(v,h)<c-r)continue;
+        const n=(g-u)**2+(h-v)**2||1;if(dots.some(([x,y])=>{const f=Math.max(0,Math.min(1,((x-u)*(g-u)+(y-v)*(h-v))/n));return Math.hypot(x-u-f*(g-u),y-v-f*(h-v))<r}))return false}}
+    return true};
+  const tries=Object.entries(names).map(([t,all])=>{all.sort((a,b)=>b.n-a.n);ctx.font=(all[0].road?'600 12px':'10px')+' system-ui,sans-serif';
+    return {t,all,wide:ctx.measureText(t).width,road:all[0].road,put:[]}}).sort((a,b)=>b.road-a.road||b.all[0].half-a.all[0].half||b.all[0].n-a.all[0].n);
+  for(const most of [1,99])for(const o of tries)for(const w of o.all){  // every name once, then again further along
+    if(w.n<o.wide*.6)continue;
+    const steps=Math.max(1,Math.floor(w.n/40)),order=Array.from({length:steps},(_,i)=>(i+.5)/steps).sort((a,b)=>Math.abs(a-.5)-Math.abs(b-.5));
+    for(const f of order){if(o.put.length>=most)break;
+      const s=f*w.n,mid=between(w.pts,s,w.n)[0];if(!mid||o.put.some(q=>near(q,mid)<500))continue;
+      const a=between(w.pts,Math.max(0,s-o.wide/2),w.n)[0],b=w.pts.length&&between(w.pts,Math.min(w.n-.01,s+o.wide/2),w.n)[0];if(!a||!b)continue;
+      let turn=Math.atan2(b[1]-a[1],b[0]-a[0]);if(turn>Math.PI/2-.01)turn-=Math.PI;else if(turn<-Math.PI/2-.01)turn+=Math.PI;  // never upside down; north-south names read upward
+      const c=Math.cos(turn),i=Math.sin(turn),gap=w.half+10;
+      for(const side of [-1,1]){const x=mid[0]-i*gap*side,y=mid[1]+c*gap*side,m=Math.ceil(o.wide/8),dots=Array.from({length:m+1},(_,j)=>{const e=(j/m-.5)*o.wide;return [x+c*e,y+i*e]});
+        if(clear(dots)){o.put.push(mid);out.push({t:o.t,x,y,turn,road:o.road});for(const q of dots)taken.push([...q,14]);break}}}}
+  return out}
+function sideNames(){
+  const now=performance.now();if(zoomed[0]!==scale)zoomed=[scale,now];
+  if(namesFor[0]!==D||namesFor[1]!==scale&&now-zoomed[1]>150){namesFor=[D,scale];nameSpots=placeNames()}  // once the zooming stops: it takes a moment
+  const grown=scale/namesFor[1];
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#14171c';
+  for(const n of nameSpots){const x=n.x*grown+W/2-cx*scale,y=n.y*grown+H/2+cy*scale;if(x<-200||x>W+200||y<-200||y>H+200)continue;
+    ctx.font=(n.road?'600 12px':'10px')+' system-ui,sans-serif';ctx.fillStyle=n.road?'#cdd3dc':'#8b919c';
+    ctx.save();ctx.translate(x,y);ctx.rotate(n.turn);ctx.strokeText(n.t,0,0);ctx.fillText(n.t,0,0);ctx.restore()}}
+function backdrop(){if(layout()===4){onlyDrawn();sideNames()}}  // under the traffic
 function drawEditor(){
   ctx.fillStyle='#14171c';ctx.fillRect(0,0,W,H);ctx.lineCap='butt';ctx.lineJoin='round';
   const step=[100,500,1000,5000].find(s=>s*FT*scale>14)||10000,[x0,y0]=feet(0,H),[x1,y1]=feet(W,0);
